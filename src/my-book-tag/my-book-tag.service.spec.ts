@@ -4,7 +4,7 @@ import { MyBookTagService } from './my-book-tag.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { TagService } from '../tag/tag.service';
 import { MyBookService } from '../my-book/my-book.service';
-import { createPrismaError } from '../common/testing/test-helpers';
+import { callWhere, createPrismaError } from '../common/testing/test-helpers';
 
 describe('MyBookTagService', () => {
   let service: MyBookTagService;
@@ -94,6 +94,19 @@ describe('MyBookTagService', () => {
   });
 
   describe('remove', () => {
+    // mock Prisma는 where를 평가하지 않으므로, 소유권 조건이 빠져도 아래 404 테스트는
+    // 통과한다. 조건 자체를 단언해야 남의 태그를 지울 수 있게 되는 회귀를 잡는다.
+    it('선행 조회는 id와 MyBook 소유자(userId)를 함께 걸어 조회한다', async () => {
+      prismaService.myBookTag.findFirst.mockResolvedValue({ id: 3 });
+
+      await service.remove(7, 3);
+
+      expect(callWhere(prismaService.myBookTag.findFirst)).toEqual({
+        id: 3,
+        myBook: { userId: 7 },
+      });
+    });
+
     it('본인 소유가 아니면 NotFoundException을 던지고 삭제하지 않는다', async () => {
       prismaService.myBookTag.findFirst.mockResolvedValue(null);
 
