@@ -1,5 +1,8 @@
 export interface SocialOAuthUserInfo {
-  email: string;
+  // provider쪽 고유 id(카카오 회원번호, 구글 sub 등). 계정의 신원은 (provider, providerId)다.
+  providerId: string;
+  // 연락처. provider가 실제 이메일을 주지 않으면 null(카카오는 비즈니스 인증이 필요하다).
+  email: string | null;
   name: string;
   profile: string;
 }

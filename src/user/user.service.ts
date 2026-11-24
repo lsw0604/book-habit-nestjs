@@ -9,13 +9,13 @@ import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
-import { KAKAO_SYNTHETIC_EMAIL_DOMAIN } from './user.constants';
 import { PrismaErrorUtil } from '../common';
 
 const PASSWORD_SALT_ROUNDS = 10;
 
 export type CreateOAuthUserInput = {
-  email: string;
+  providerId: string;
+  email: string | null;
   name: string;
   provider: Provider;
   profile?: string;
@@ -26,8 +26,6 @@ export class UserService {
   constructor(private readonly prisma: PrismaService) {}
 
   async create(createUserDto: CreateUserDto) {
-    this.assertNotReservedEmailDomain(createUserDto.email);
-
     const hashedPassword = await bcrypt.hash(
       createUserDto.password,
       PASSWORD_SALT_ROUNDS,
@@ -47,12 +45,30 @@ export class UserService {
   // bcrypt.hash를 거치지 않음 - create()는 로컬 회원가입 전용으로 password가 필수임.
   // findByEmail()과 마찬가지로 AuthService 내부용이라 password를 omit하지 않음
   // (반환값을 그대로 컨트롤러 응답으로 내보내면 안 됨).
+  //
+  // 같은 계정의 첫 로그인이 동시에 두 번 들어오면 (provider, providerId) 유니크에서 한쪽이
+  // 진다. 그 경우 실패시키지 않고 먼저 만들어진 유저를 돌려줘 두 요청이 같은 유저로
+  // 수렴하게 한다(BooksService.findOrCreate와 같은 패턴).
   async createOAuthUser(input: CreateOAuthUserInput) {
     try {
       return await this.prisma.user.create({ data: input });
     } catch (error) {
+      if (PrismaErrorUtil.isUniqueConstraintViolation(error, 'providerId')) {
+        const existing = await this.findBySocialIdentity(
+          input.provider,
+          input.providerId,
+        );
+        if (existing) return existing;
+      }
       throw this.mapUniqueConstraintError(error);
     }
+  }
+
+  // 소셜 계정의 신원 조회. AuthService 내부용이라 findByEmail처럼 password를 포함해 반환함.
+  findBySocialIdentity(provider: Provider, providerId: string) {
+    return this.prisma.user.findUnique({
+      where: { provider_providerId: { provider, providerId } },
+    });
   }
 
   async findOne(id: number) {
@@ -77,21 +93,16 @@ export class UserService {
   async update(id: number, updateUserDto: UpdateUserDto) {
     const user = await this.findOne(id);
 
-    // 소셜 계정은 이메일이 곧 식별자(카카오는 합성 이메일)라서, 바꾸면 다음 소셜 로그인이
-    // 새 빈 계정을 만들고 기존 서재가 고아가 된다. 비밀번호도 소셜 계정에 로컬 로그인
-    // 경로를 열어 버린다. 그래서 LOCAL 계정만 허용한다.
+    // 소셜 계정에 비밀번호를 심으면 로컬 로그인 경로가 열린다. 그건 별도 기능("소셜
+    // 계정에 로컬 로그인 추가", 이메일 필수)으로 설계해야 하므로 지금은 막는다.
+    // 이메일은 신원이 아니라 연락처라서 소셜 계정도 바꿀 수 있다.
     if (
       user.provider !== Provider.LOCAL &&
-      (updateUserDto.email !== undefined ||
-        updateUserDto.password !== undefined)
+      updateUserDto.password !== undefined
     ) {
       throw new BadRequestException(
-        '소셜 로그인 계정은 이메일과 비밀번호를 변경할 수 없습니다.',
+        '소셜 로그인 계정은 비밀번호를 설정할 수 없습니다.',
       );
-    }
-
-    if (updateUserDto.email) {
-      this.assertNotReservedEmailDomain(updateUserDto.email);
     }
 
     const data = updateUserDto.password
@@ -122,14 +133,6 @@ export class UserService {
       where: { id },
       omit: { password: true },
     });
-  }
-
-  // 카카오 로그인이 합성하는 이메일 도메인을 로컬 가입/수정에서 선점하지 못하도록 막는다.
-  // (계정 연결 혼동 방지 - user.constants.ts의 KAKAO_SYNTHETIC_EMAIL_DOMAIN 설명 참고)
-  private assertNotReservedEmailDomain(email: string) {
-    if (email.toLowerCase().endsWith(`@${KAKAO_SYNTHETIC_EMAIL_DOMAIN}`)) {
-      throw new BadRequestException('사용할 수 없는 이메일 도메인입니다.');
-    }
   }
 
   private mapUniqueConstraintError(error: unknown) {

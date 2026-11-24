@@ -6,10 +6,12 @@ export class UserResponseDto {
   id: number;
 
   @ApiProperty({
-    description: '이메일',
+    description: '이메일(연락처). 이메일을 받지 못한 소셜 계정은 null',
+    nullable: true,
+    type: String,
     example: 'user@example.com',
   })
-  email: string;
+  email: string | null;
 
   @ApiProperty({
     description: '닉네임',

@@ -1,19 +1,19 @@
 import type { KakaoUserInfoResponse } from './kakao-oauth.types';
-import { KAKAO_SYNTHETIC_EMAIL_DOMAIN } from '../../../user/user.constants';
 
 export class KakaoOAuthUserDto {
-  email: string;
+  providerId: string;
+  email: string | null;
   name: string;
   profile: string;
 
-  // 카카오 이메일 스코프는 비즈니스 인증이 필요해 실제 이메일을 못 받으므로,
-  // kakao_id 기반 합성 이메일로 계정을 식별한다. 이 도메인은 로컬 회원가입에서
-  // 예약어로 차단되어 있음 - user.constants.ts 참고.
+  // 카카오 이메일 스코프는 비즈니스 인증이 필요해 실제 이메일을 못 받는다. 그래서 신원은
+  // 회원번호(providerId)로만 잡고 email은 null로 둔다(이메일에 신원을 합성하지 않는다).
   static from(raw: KakaoUserInfoResponse): KakaoOAuthUserDto {
     const { id, kakao_account } = raw;
 
     return {
-      email: `${id}@${KAKAO_SYNTHETIC_EMAIL_DOMAIN}`,
+      providerId: String(id),
+      email: null,
       name: `kakao_${id}`,
       profile: kakao_account?.profile?.thumbnail_image_url ?? '',
     };

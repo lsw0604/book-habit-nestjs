@@ -59,7 +59,10 @@ export class AuthController {
     description: 'access_token·refresh_token 쿠키를 함께 발급한다.',
   })
   @ApiCreatedResponseDto(AuthUserResponseDto)
-  @ApiErrorResponse(HttpStatus.BAD_REQUEST, '사용할 수 없는 이메일 도메인')
+  @ApiErrorResponse(
+    HttpStatus.BAD_REQUEST,
+    '요청 값이 올바르지 않음(이메일 형식, 8자 미만 비밀번호 등)',
+  )
   @ApiErrorResponse(HttpStatus.CONFLICT, '이미 가입된 이메일')
   @ApiErrorResponse(HttpStatus.TOO_MANY_REQUESTS, '분당 5회 초과')
   @ResponseMessage('회원가입이 완료되었습니다.')

@@ -11,6 +11,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import {
   callData,
   createPrismaError,
+  callWhere,
   firstCallArg,
 } from '../common/testing/test-helpers';
 
@@ -53,18 +54,6 @@ describe('UserService', () => {
   });
 
   describe('create', () => {
-    it('카카오 합성 이메일 도메인이면 BadRequestException을 던지고 생성하지 않는다', async () => {
-      await expect(
-        service.create({
-          email: 'attacker@oauth.kakao.com',
-          password: 'password1234',
-          name: '공격자',
-        }),
-      ).rejects.toThrow(BadRequestException);
-      expect(bcryptHash).not.toHaveBeenCalled();
-      expect(prismaService.user.create).not.toHaveBeenCalled();
-    });
-
     it('비밀번호를 해시해서 생성한다', async () => {
       prismaService.user.create.mockResolvedValue({
         id: 1,
@@ -107,14 +96,16 @@ describe('UserService', () => {
       prismaService.user.create.mockResolvedValue({ id: 1 });
 
       await service.createOAuthUser({
-        email: 'kakao@example.com',
+        providerId: '12345',
+        email: null,
         name: '카카오유저',
         provider: Provider.KAKAO,
       });
 
       expect(bcryptHash).not.toHaveBeenCalled();
       expect(callData(prismaService.user.create)).toEqual({
-        email: 'kakao@example.com',
+        providerId: '12345',
+        email: null,
         name: '카카오유저',
         provider: Provider.KAKAO,
       });
@@ -127,11 +118,45 @@ describe('UserService', () => {
 
       await expect(
         service.createOAuthUser({
+          providerId: '999',
           email: 'a@a.com',
           name: '홍길동',
           provider: Provider.KAKAO,
         }),
       ).rejects.toThrow(ConflictException);
+    });
+  });
+
+  describe('createOAuthUser 동시 가입', () => {
+    it('같은 (provider, providerId)가 먼저 만들어졌으면(P2002) 실패 대신 그 유저를 돌려준다', async () => {
+      const existing = { id: 7, provider: Provider.KAKAO, providerId: '12345' };
+      prismaService.user.create.mockRejectedValue(
+        createPrismaError('P2002', {
+          target: 'User_provider_providerId_key',
+        }),
+      );
+      prismaService.user.findUnique.mockResolvedValue(existing);
+
+      const result = await service.createOAuthUser({
+        providerId: '12345',
+        email: null,
+        name: 'kakao_12345',
+        provider: Provider.KAKAO,
+      });
+
+      expect(result).toBe(existing);
+    });
+  });
+
+  describe('findBySocialIdentity', () => {
+    it('(provider, providerId) 복합 유니크로 조회한다', async () => {
+      prismaService.user.findUnique.mockResolvedValue(null);
+
+      await service.findBySocialIdentity(Provider.KAKAO, '12345');
+
+      expect(callWhere(prismaService.user.findUnique)).toEqual({
+        provider_providerId: { provider: Provider.KAKAO, providerId: '12345' },
+      });
     });
   });
 
@@ -152,35 +177,31 @@ describe('UserService', () => {
       );
     });
 
-    it('카카오 합성 이메일 도메인으로 수정하려 하면 BadRequestException을 던진다', async () => {
+    it('소셜 계정은 비밀번호 설정을 BadRequestException으로 거부한다', async () => {
       prismaService.user.findUnique.mockResolvedValue({
         id: 1,
-        provider: Provider.LOCAL,
+        provider: Provider.KAKAO,
       });
 
       await expect(
-        service.update(1, { email: 'x@oauth.kakao.com' }),
+        service.update(1, { password: 'newpassword1234' }),
       ).rejects.toThrow(BadRequestException);
       expect(prismaService.user.update).not.toHaveBeenCalled();
     });
 
-    it.each([
-      ['email', { email: 'new@a.com' }],
-      ['password', { password: 'newpassword1234' }],
-    ])(
-      '소셜 계정은 %s 변경을 BadRequestException으로 거부한다',
-      async (_label, dto) => {
-        prismaService.user.findUnique.mockResolvedValue({
-          id: 1,
-          provider: Provider.KAKAO,
-        });
+    it('소셜 계정도 연락처 이메일은 바꿀 수 있다(신원은 providerId라 영향 없음)', async () => {
+      prismaService.user.findUnique.mockResolvedValue({
+        id: 1,
+        provider: Provider.KAKAO,
+      });
+      prismaService.user.update.mockResolvedValue({ id: 1 });
 
-        await expect(service.update(1, dto)).rejects.toThrow(
-          BadRequestException,
-        );
-        expect(prismaService.user.update).not.toHaveBeenCalled();
-      },
-    );
+      await service.update(1, { email: 'contact@example.com' });
+
+      expect(callData(prismaService.user.update)).toEqual({
+        email: 'contact@example.com',
+      });
+    });
 
     it('소셜 계정도 이름 같은 다른 필드는 수정할 수 있다', async () => {
       prismaService.user.findUnique.mockResolvedValue({
