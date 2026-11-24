@@ -75,7 +75,20 @@ export class UserService {
   }
 
   async update(id: number, updateUserDto: UpdateUserDto) {
-    await this.findOne(id);
+    const user = await this.findOne(id);
+
+    // 소셜 계정은 이메일이 곧 식별자(카카오는 합성 이메일)라서, 바꾸면 다음 소셜 로그인이
+    // 새 빈 계정을 만들고 기존 서재가 고아가 된다. 비밀번호도 소셜 계정에 로컬 로그인
+    // 경로를 열어 버린다. 그래서 LOCAL 계정만 허용한다.
+    if (
+      user.provider !== Provider.LOCAL &&
+      (updateUserDto.email !== undefined ||
+        updateUserDto.password !== undefined)
+    ) {
+      throw new BadRequestException(
+        '소셜 로그인 계정은 이메일과 비밀번호를 변경할 수 없습니다.',
+      );
+    }
 
     if (updateUserDto.email) {
       this.assertNotReservedEmailDomain(updateUserDto.email);

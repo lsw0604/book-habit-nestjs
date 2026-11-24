@@ -59,7 +59,10 @@ export class UserController {
   @ApiOperation({ summary: '유저 정보 수정 (본인만)' })
   @ApiParam({ name: 'id', description: 'User ID. 본인 ID만 허용된다' })
   @ApiResponseDto(UserResponseDto)
-  @ApiErrorResponse(HttpStatus.BAD_REQUEST, '사용할 수 없는 이메일 도메인')
+  @ApiErrorResponse(
+    HttpStatus.BAD_REQUEST,
+    '사용할 수 없는 이메일 도메인, 또는 소셜 계정의 이메일·비밀번호 변경 시도',
+  )
   @ApiUnauthorizedResponse()
   @ApiErrorResponse(HttpStatus.FORBIDDEN, '본인 계정이 아님')
   @ApiErrorResponse(HttpStatus.NOT_FOUND, '해당 유저를 찾을 수 없음')

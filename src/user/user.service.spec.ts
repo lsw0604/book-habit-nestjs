@@ -153,7 +153,10 @@ describe('UserService', () => {
     });
 
     it('카카오 합성 이메일 도메인으로 수정하려 하면 BadRequestException을 던진다', async () => {
-      prismaService.user.findUnique.mockResolvedValue({ id: 1 });
+      prismaService.user.findUnique.mockResolvedValue({
+        id: 1,
+        provider: Provider.LOCAL,
+      });
 
       await expect(
         service.update(1, { email: 'x@oauth.kakao.com' }),
@@ -161,9 +164,45 @@ describe('UserService', () => {
       expect(prismaService.user.update).not.toHaveBeenCalled();
     });
 
-    it('password가 있으면 새로 해시해서 수정한다', async () => {
-      prismaService.user.findUnique.mockResolvedValue({ id: 1 });
+    it.each([
+      ['email', { email: 'new@a.com' }],
+      ['password', { password: 'newpassword1234' }],
+    ])(
+      '소셜 계정은 %s 변경을 BadRequestException으로 거부한다',
+      async (_label, dto) => {
+        prismaService.user.findUnique.mockResolvedValue({
+          id: 1,
+          provider: Provider.KAKAO,
+        });
+
+        await expect(service.update(1, dto)).rejects.toThrow(
+          BadRequestException,
+        );
+        expect(prismaService.user.update).not.toHaveBeenCalled();
+      },
+    );
+
+    it('소셜 계정도 이름 같은 다른 필드는 수정할 수 있다', async () => {
+      prismaService.user.findUnique.mockResolvedValue({
+        id: 1,
+        provider: Provider.KAKAO,
+      });
       prismaService.user.update.mockResolvedValue({ id: 1 });
+
+      await service.update(1, { name: '새 이름' });
+
+      expect(callData(prismaService.user.update)).toEqual({ name: '새 이름' });
+    });
+
+    it('password가 있으면 새로 해시해서 수정한다', async () => {
+      prismaService.user.findUnique.mockResolvedValue({
+        id: 1,
+        provider: Provider.LOCAL,
+      });
+      prismaService.user.update.mockResolvedValue({
+        id: 1,
+        provider: Provider.LOCAL,
+      });
 
       await service.update(1, { password: 'newpassword1234' });
 
@@ -173,8 +212,14 @@ describe('UserService', () => {
     });
 
     it('password가 없으면 해시 없이 dto를 그대로 사용한다', async () => {
-      prismaService.user.findUnique.mockResolvedValue({ id: 1 });
-      prismaService.user.update.mockResolvedValue({ id: 1 });
+      prismaService.user.findUnique.mockResolvedValue({
+        id: 1,
+        provider: Provider.LOCAL,
+      });
+      prismaService.user.update.mockResolvedValue({
+        id: 1,
+        provider: Provider.LOCAL,
+      });
 
       await service.update(1, { name: '수정된 이름' });
 
@@ -185,7 +230,10 @@ describe('UserService', () => {
     });
 
     it('이메일을 다른 유저가 이미 쓰고 있으면(P2002) ConflictException을 던진다', async () => {
-      prismaService.user.findUnique.mockResolvedValue({ id: 1 });
+      prismaService.user.findUnique.mockResolvedValue({
+        id: 1,
+        provider: Provider.LOCAL,
+      });
       prismaService.user.update.mockRejectedValue(
         createPrismaError('P2002', { target: ['email'] }),
       );
