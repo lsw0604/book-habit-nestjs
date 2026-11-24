@@ -1,6 +1,6 @@
 # 📚 book-habit-nest
 
-독서 습관을 기록하고 관리하는 백엔드 API 서버입니다. 카카오/알라딘에서 책 메타데이터를 가져와 내 서재로 등록하고, 독서 세션(기록)을 남기고, 한줄평을 공개해 다른 사용자와 좋아요/댓글로 상호작용하고, 연/월 단위 독서 목표를 관리할 수 있습니다.
+독서 습관을 기록하는 **개인 중심** 백엔드 API 서버입니다. 카카오에서 책을 검색해 내 서재에 담고, 독서 세션과 인용구, 책 한 권 단위의 비공개 노트를 남기고, 연/월 단위 독서 목표를 관리합니다. 공개 리뷰, 피드, 좋아요, 댓글은 없습니다.
 
 [NestJS](https://docs.nestjs.com) + TypeScript + [Prisma](https://www.prisma.io) + MySQL로 구성되어 있습니다.
 
@@ -18,13 +18,13 @@
 
 ## 주요 기능
 
-- **인증**: 이메일/비밀번호 로그인 + 카카오 소셜 로그인, JWT access/refresh 토큰을 httpOnly 쿠키로 발급
-- **책 검색/등록**: 카카오·알라딘 오픈 API로 책을 검색하고, ISBN 기준으로 로컬 DB에 정규화하여 저장
-- **내 서재(MyBook)**: 읽고 싶어요 → 읽는 중 → 다 읽음 상태 전이, 평점, 진행 페이지 관리
-- **독서 기록(ReadingLog)**: 세션별 시작/종료 시간·페이지를 기록하면 읽은 시간이 자동 계산되고, 내 서재의 현재 페이지가 최신 기록 기준으로 자동 동기화됨
-- **인용구(Quote)**: 독서 기록에 문장 하이라이트 저장
-- **한줄평(MyBookReview)**: 공개/비공개 설정이 가능한 한줄평 + 좋아요/댓글, 공개된 리뷰는 비로그인 사용자도 피드로 열람 가능
-- **태그**: 초성 검색을 지원하는 태그 자동완성 (예: "자기계발" → "ㅈㄱㄱㅂ")
+- **인증**: 이메일/비밀번호 로그인 + 카카오 소셜 로그인. JWT access/refresh 토큰을 httpOnly 쿠키로 발급
+- **책 검색/등록**: 카카오 검색으로 책을 찾고, 서재에 담을 때 ISBN-13 기준으로 `Book`을 만들어 저장. 페이지 수와 상품 링크는 YES24에서 보충
+- **내 서재(MyBook)**: 읽고 싶어요 → 읽는 중 → 다 읽음 상태 전이, 평점, 진행 페이지. 책마다 총 페이지 수를 직접 보정할 수 있음
+- **독서 기록(ReadingLog)**: 세션별 시작/종료 시각·페이지를 기록하면 읽은 시간이 자동 계산되고, 서재의 현재 페이지가 최신 기록 기준으로 동기화됨
+- **인용구(Quote)**: 책에 문장을 저장. 어느 독서 기록에서 나왔는지는 선택
+- **독서 노트(BookNote)**: 한 문장 정리, 본깨적, KWL, 3-2-1, 자유 템플릿으로 책 한 권을 되돌아보는 비공개 노트
+- **태그**: 초성 검색을 지원하는 태그 자동완성 (예: "자기계발" → "ㅈㄱㄱㅂ"), 같은 책에 다른 사용자가 붙인 태그 추천
 - **독서 목표(ReadingGoal)**: 연간/월간 단위로 권수·페이지·독서 시간 목표 설정
 - **헬스체크**: `/health`에서 DB 연결 상태 확인
 
@@ -33,8 +33,9 @@
 | 영역 | 사용 기술 |
 | --- | --- |
 | 프레임워크 | NestJS 11, TypeScript |
-| DB / ORM | MySQL, Prisma 6 |
+| DB / ORM | MySQL, Prisma 6.12.0 (정확히 고정) |
 | 인증 | Passport (JWT), Kakao OAuth, bcrypt |
+| 외부 API | Kakao 도서 검색, YES24 Open API |
 | 검증 | class-validator, class-transformer, Joi(환경변수) |
 | 문서화 | Swagger (`@nestjs/swagger`) |
 | 보안 | Helmet, `@nestjs/throttler` (rate limiting) |
@@ -45,30 +46,28 @@
 
 - 모든 컨트롤러 응답은 인터셉터를 통해 `{ success, statusCode, message, data }` 형태로 통일되고, 예외도 동일한 형태로 정규화됩니다.
 - 요청은 미들웨어 단계에서 `request.id`(UUID)를 부여받아 `X-Request-Id` 헤더로 응답되며, 접근 로그와 5xx 에러 스택트레이스에 함께 남아 장애 추적에 사용됩니다.
-- 인증은 Bearer 토큰이 아닌 **httpOnly 쿠키 기반** access/refresh 토큰 쌍을 사용합니다. `AccessTokenGuard`(필수 로그인)와 `OptionalAccessTokenGuard`(비로그인 허용)를 리소스 특성에 맞게 메서드 단위로 조합합니다.
+- 인증은 Bearer 토큰이 아닌 **httpOnly 쿠키 기반** access/refresh 토큰 쌍을 사용합니다. 로그인이 필요한 엔드포인트는 `AccessTokenGuard`를 메서드 단위로 붙입니다.
 - 리소스 소유권 검증은 두 가지 패턴으로 나뉩니다.
-  - `userId` 컬럼이 직접 있는 모델(`MyBook`, `ReadingGoal` 등): `update`/`delete`의 `where`에 `userId`를 함께 걸어 한 번의 쿼리로 존재+소유권을 검증
-  - 관계로만 연결된 모델(`ReadingLog`, `MyBookReview` 등): `findFirst`로 소유권을 먼저 확인한 뒤 별도로 mutate하는 2단계 방식
-- 외부 책 메타데이터 제공자(카카오/알라딘)는 동일한 패턴(`HttpService` + `ConfigService` + `catchError`)으로 구현되어 있어 신규 제공자 추가가 쉽습니다.
+  - `userId` 컬럼이 직접 있는 모델(`MyBook`, `ReadingGoal`): `update`/`delete`의 `where`에 `userId`를 함께 걸어 한 번의 쿼리로 존재+소유권을 검증
+  - 관계로만 연결된 모델(`ReadingLog`, `Quote`, `MyBookTag`, `BookNote`): 먼저 `MyBook`을 통해 소유권을 확인한 뒤 별도로 mutate하는 2단계 방식
+- 외부 책 메타데이터는 제공자(카카오, YES24)가 같은 모양(`HttpService` + `ConfigService` + `catchError`)으로 구현되어 있고, 필드별로 어느 출처를 쓸지는 `book-merge-policy.ts` 한 곳의 표가 정합니다.
 
 ## 도메인 모델
 
-`Book`(ISBN 기준 정규화된 책 정보)을 유저가 `MyBook`으로 등록하면, 그 아래로 독서 기록·한줄평·태그가 붙는 구조입니다.
+`Book`(ISBN 기준 책 정보)을 유저가 `MyBook`으로 등록하면, 그 아래로 독서 기록·인용구·노트·태그가 붙는 구조입니다.
 
 ```mermaid
 erDiagram
     USER ||--o{ MYBOOK : "소유"
-    USER ||--o{ REVIEW_LIKE : "누름"
-    USER ||--o{ REVIEW_COMMENT : "작성"
     USER ||--o{ READING_GOAL : "설정"
     BOOK ||--o{ MYBOOK : "등록됨"
-    MYBOOK ||--o| MYBOOK_REVIEW : "작성 (0..1)"
     MYBOOK ||--o{ READING_LOG : "기록"
+    MYBOOK ||--o{ QUOTE : "저장"
+    MYBOOK ||--o| BOOK_NOTE : "작성 (0..1)"
     MYBOOK ||--o{ MYBOOK_TAG : "부착"
     TAG ||--o{ MYBOOK_TAG : "부착됨"
-    MYBOOK_REVIEW ||--o{ REVIEW_LIKE : "좋아요"
-    MYBOOK_REVIEW ||--o{ REVIEW_COMMENT : "댓글"
-    READING_LOG ||--o{ QUOTE : "인용구"
+    READING_LOG |o--o{ QUOTE : "출처 (선택)"
+    BOOK_NOTE ||--o{ BOOK_NOTE_SECTION : "섹션"
 
     USER {
         int id PK
@@ -78,9 +77,10 @@ erDiagram
     }
     BOOK {
         int id PK
-        string isbn UK
+        string isbn UK "ISBN-13"
         string title
-        int totalPage
+        int totalPage "YES24, 없으면 null"
+        string url "YES24 상품 링크"
     }
     MYBOOK {
         int id PK
@@ -88,6 +88,7 @@ erDiagram
         int bookId FK
         MyBookStatus status "WANT_TO_READ / CURRENTLY_READING / READ"
         int currentPage
+        int totalPage "사용자 입력, null이면 Book 값"
         int rating
     }
     READING_LOG {
@@ -101,26 +102,21 @@ erDiagram
     }
     QUOTE {
         int id PK
-        int readingLogId FK
+        int myBookId FK
+        int readingLogId FK "선택, 기록 삭제 시 null"
         int page
         string content
     }
-    MYBOOK_REVIEW {
+    BOOK_NOTE {
         int id PK
         int myBookId FK "unique (1:0..1)"
-        string review "최대 150자"
-        boolean isPublic
+        BookNoteTemplate template
     }
-    REVIEW_LIKE {
+    BOOK_NOTE_SECTION {
         int id PK
-        int userId FK
-        int myBookReviewId FK
-    }
-    REVIEW_COMMENT {
-        int id PK
-        int userId FK
-        int myBookReviewId FK
-        string comment "최대 1000자"
+        int bookNoteId FK
+        string key "템플릿이 정한 섹션 키"
+        string content
     }
     TAG {
         int id PK
@@ -160,7 +156,15 @@ npm install
 cp .env.example .env
 ```
 
-`DATABASE_URL`, `JWT_*_SECRET`, `CORS_ORIGINS`, `KAKAO_CLIENT_ID`/`KAKAO_CALLBACK_URL`은 필수이며 부팅 시 Joi 스키마로 검증됩니다. `KAKAO_REST_API`/`NL_CERT_KEY`는 선택값입니다.
+다음 값은 필수이며 부팅 시 Joi 스키마로 검증됩니다.
+
+- `DATABASE_URL`
+- `JWT_ACCESS_SECRET`, `JWT_ACCESS_EXPIRES_IN`, `JWT_REFRESH_SECRET`, `JWT_REFRESH_EXPIRES_IN`
+- `CORS_ORIGINS`
+- `FRONTEND_URL` (OAuth가 끝난 뒤 브라우저를 돌려보낼 프론트 주소)
+- `KAKAO_CLIENT_ID`, `KAKAO_CALLBACK_URL` (카카오 콘솔에 등록한 백엔드 콜백 URL)
+
+`KAKAO_REST_API`, `YES24_API_KEY`, `KAKAO_CLIENT_SECRET`은 선택값입니다. 비워도 서버는 뜹니다. 다만 `KAKAO_REST_API`가 없으면 책 검색이 실패하고, `YES24_API_KEY`가 없으면 경고만 남기고 총 페이지 수와 상품 링크가 채워지지 않습니다.
 
 ### 3. 로컬 MySQL 실행
 
@@ -192,7 +196,7 @@ npm run format           # prettier --write
 
 npm run test              # 단위 테스트
 npm run test:cov          # 커버리지 리포트
-npm run test:e2e          # e2e 테스트
+npm run test:e2e          # e2e 테스트 (로컬 MySQL 필요, 마이그레이션 적용 상태여야 함)
 
 npm run prisma:generate   # Prisma Client 재생성
 npm run prisma:migrate    # 마이그레이션 생성/적용
@@ -208,25 +212,30 @@ npm run prisma:studio     # Prisma Studio GUI
 ```
 src/
  ├─ auth/            # 로그인/회원가입/카카오 OAuth, 가드
- ├─ books/           # 책 검색(카카오/알라딘) 및 로컬 저장
+ ├─ user/            # 내 계정 조회·수정·삭제 (본인만)
+ ├─ books/           # 책 검색·상세, 카카오/YES24 provider, 필드별 병합 정책
  ├─ my-book/         # 내 서재 (상태 전이 포함)
  ├─ reading-log/     # 독서 기록, 진행 페이지 동기화
  ├─ quote/           # 인용구
- ├─ my-book-review/  # 한줄평 (소유자 전용)
- ├─ public-review/   # 한줄평 (공개 피드, 비로그인 열람 가능)
- ├─ review-like/     # 리뷰 좋아요
- ├─ review-comment/  # 리뷰 댓글
+ ├─ book-note/       # 책 한 권 단위 비공개 노트, 기록법 템플릿
  ├─ tag/ my-book-tag/ # 태그 (초성 검색)
+ ├─ public-tag/      # 같은 책에 붙은 태그 추천 (입력 보조)
  ├─ reading-goal/    # 연간/월간 독서 목표
  ├─ health/          # 헬스체크
  ├─ common/          # 응답 래퍼, 페이지네이션, Prisma 에러 헬퍼 등 공통 유틸
+ ├─ config/          # 환경 변수 검증 스키마
  └─ prisma/          # PrismaService (전역 모듈)
 ```
 
 ## 설계 노트
 
+- **개인 중심 제품입니다.** 공개 리뷰·피드·좋아요·댓글은 2026-10-22에 제거했습니다. 새 필드나 기능은 "어느 화면이 쓰는가"가 먼저 있어야 추가합니다.
 - **`ReadingLog.date`는 시각이 아닌 "날짜"**입니다. 새벽 시간대 세션도 사용자가 지정한 날짜에 귀속되도록 `startTime`에서 파생하지 않고, `'YYYY-MM-DD'` 문자열을 UTC 자정으로 변환해 저장합니다.
-- **읽은 시간(`readingMinutes`)은 항상 서버가 계산**합니다. 클라이언트가 직접 입력하던 과거 방식은 시각 데이터와 모순될 수 있어 제거했습니다.
-- **감상 필드는 자유 텍스트(`memo`)로 통합**했습니다. 감정을 enum으로 분류하던 `ReadingMood` 필드는 값이 12개까지 늘어나며 입력 마찰만 키우고 실제로 집계/필터에 쓰이지 않아 제거했습니다.
-- **한줄평은 "소유자용"과 "공개 피드용" 엔드포인트를 분리**했습니다(`my-book-review` vs `public-review`). 같은 리소스라도 소유자에게는 관리용 필드(`myBookId`, `isPublic`)를, 타인에게는 `author`/`isLiked` 같은 열람용 필드를 반환해야 하기 때문입니다.
-- **Prisma 관계 필터에서 `undefined`는 조용히 무시**됩니다. 비로그인 사용자의 `userId`를 `undefined`로 두면 "내 것만" 필터가 "전체 허용"으로 바뀌는 함정이 있어, 익명 요청은 존재할 수 없는 sentinel id(`0`)로 치환해 처리합니다.
+- **읽은 시간(`readingMinutes`)은 항상 서버가 계산**합니다. 클라이언트가 직접 입력하면 시각 데이터와 모순될 수 있습니다.
+- **감상 필드는 자유 텍스트(`memo`)로 통합**했습니다. 감정을 enum으로 분류하던 `ReadingMood`는 값이 12개까지 늘어나며 입력 마찰만 키우고 집계에 쓰이지 않아 제거했습니다.
+- **총 페이지 수는 사용자가 보정할 수 있습니다.** 오래된 책은 어느 API에도 쪽수가 없고, 전자책은 같은 ISBN이라도 쪽수가 다릅니다. 그래서 `MyBook.totalPage`가 있으면 그 값을, 없으면 `Book.totalPage`를 씁니다.
+- **YES24가 채우는 건 페이지 수와 상품 링크뿐**입니다. YES24와 확인한 저장 허용 범위이며, 링크는 출처 표기 의무라 클라이언트가 화면에 보여야 합니다.
+- **책은 서재에 담을 때만 `Book`으로 저장**합니다. 검색과 상세 조회(GET)는 DB를 쓰지 않습니다.
+- **소셜 계정은 이메일과 비밀번호를 바꿀 수 없습니다.** 카카오 계정의 식별자가 합성 이메일이라, 바꾸면 다음 로그인에 빈 새 계정이 만들어집니다.
+- **Prisma 관계 필터에서 `undefined`는 조용히 무시**됩니다. `userId`가 `undefined`이면 "내 것만" 필터가 "전체 허용"이 되므로, 로그인한 엔드포인트만 `userId`를 필터에 넣고 익명 경로에는 owner 분기를 아예 두지 않습니다.
+- 더 자세한 규칙과 이유는 [CLAUDE.md](CLAUDE.md)에 있습니다.
