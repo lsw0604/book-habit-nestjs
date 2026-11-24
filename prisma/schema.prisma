@@ -65,11 +65,17 @@ model User {
   birthday    DateTime?     @db.Date
   gender      Gender?
   provider    Provider      @default(LOCAL)
+  // 소셜 계정의 신원: provider쪽 고유 id(카카오 회원번호 등). LOCAL이면 null.
+  // 신원을 email에 합성해 넣던 예전 방식은 이메일을 바꾸면 계정이 고아가 되고,
+  // 연락처로 쓸 실제 이메일도 못 받았다. 그래서 신원(providerId)과 연락처(email)를 나눈다.
+  providerId  String?
   profile     String?
   myBook      MyBook[]
   readingGoal ReadingGoal[]
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
+
+  @@unique([provider, providerId])
 }
 
 model MyBook {

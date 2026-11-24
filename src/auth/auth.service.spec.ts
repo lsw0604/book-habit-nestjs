@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { ConflictException, UnauthorizedException } from '@nestjs/common';
+import { UnauthorizedException } from '@nestjs/common';
 import { Provider } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { AuthService } from './auth.service';
@@ -23,6 +23,7 @@ describe('AuthService', () => {
   let userService: {
     create: jest.Mock;
     findByEmail: jest.Mock;
+    findBySocialIdentity: jest.Mock;
     createOAuthUser: jest.Mock;
   };
   let jwtService: { sign: jest.Mock };
@@ -33,6 +34,7 @@ describe('AuthService', () => {
     userService = {
       create: jest.fn(),
       findByEmail: jest.fn(),
+      findBySocialIdentity: jest.fn(),
       createOAuthUser: jest.fn(),
     };
     jwtService = {
@@ -135,29 +137,36 @@ describe('AuthService', () => {
 
   describe('kakaoCallback', () => {
     const socialUserInfo = {
-      providerId: 'kakao-1',
-      email: 'kakao@example.com',
-      name: '카카오유저',
+      providerId: '12345',
+      email: null,
+      name: 'kakao_12345',
+      profile: '',
     };
 
-    it('처음 로그인하는 유저면 계정을 새로 만든다', async () => {
+    beforeEach(() => {
       kakaoOAuthService.exchangeCodeForUserInfo.mockResolvedValue(
         socialUserInfo,
       );
-      userService.findByEmail.mockResolvedValue(null);
-      const createdUser = {
+    });
+
+    it('처음 로그인하는 유저면 (provider, providerId)로 찾지 못해 계정을 새로 만든다', async () => {
+      userService.findBySocialIdentity.mockResolvedValue(null);
+      userService.createOAuthUser.mockResolvedValue({
         id: 2,
-        email: socialUserInfo.email,
+        email: null,
         name: socialUserInfo.name,
         password: null,
-      };
-      userService.createOAuthUser.mockResolvedValue(createdUser);
+      });
 
       const result = await service.kakaoCallback('auth-code');
 
       expect(kakaoOAuthService.exchangeCodeForUserInfo).toHaveBeenCalledWith(
         'auth-code',
         CONFIG_VALUES.KAKAO_CALLBACK_URL,
+      );
+      expect(userService.findBySocialIdentity).toHaveBeenCalledWith(
+        Provider.KAKAO,
+        '12345',
       );
       expect(userService.createOAuthUser).toHaveBeenCalledWith({
         ...socialUserInfo,
@@ -166,38 +175,21 @@ describe('AuthService', () => {
       expect(result.user).not.toHaveProperty('password');
     });
 
-    it('같은 provider로 이미 가입된 유저면 재로그인 처리하고 새로 만들지 않는다', async () => {
-      kakaoOAuthService.exchangeCodeForUserInfo.mockResolvedValue(
-        socialUserInfo,
-      );
-      userService.findByEmail.mockResolvedValue({
+    it('이미 가입된 유저면 이메일을 조회하지 않고 새로 만들지 않는다', async () => {
+      userService.findBySocialIdentity.mockResolvedValue({
         id: 3,
-        email: socialUserInfo.email,
+        email: 'changed@example.com',
         name: socialUserInfo.name,
         provider: Provider.KAKAO,
+        providerId: '12345',
         password: null,
       });
 
-      await service.kakaoCallback('auth-code');
+      const result = await service.kakaoCallback('auth-code');
 
-      expect(userService.createOAuthUser).not.toHaveBeenCalled();
-    });
-
-    it('같은 이메일로 다른 provider에 이미 가입돼 있으면 ConflictException을 던진다', async () => {
-      kakaoOAuthService.exchangeCodeForUserInfo.mockResolvedValue(
-        socialUserInfo,
-      );
-      userService.findByEmail.mockResolvedValue({
-        id: 3,
-        email: socialUserInfo.email,
-        name: socialUserInfo.name,
-        provider: Provider.LOCAL,
-        password: 'hashed',
-      });
-
-      await expect(service.kakaoCallback('auth-code')).rejects.toThrow(
-        ConflictException,
-      );
+      // 이메일을 바꿨어도 같은 계정이어야 한다(신원은 이메일이 아니다).
+      expect(result.user.id).toBe(3);
+      expect(userService.findByEmail).not.toHaveBeenCalled();
       expect(userService.createOAuthUser).not.toHaveBeenCalled();
     });
   });

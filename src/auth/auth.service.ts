@@ -1,8 +1,4 @@
-import {
-  ConflictException,
-  Injectable,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Provider } from '@prisma/client';
@@ -85,22 +81,19 @@ export class AuthService {
   // 각 provider의 XxxOAuthService가 SocialOAuthProvider를 구현해 userInfo만
   // 넘겨주면, 로그인/가입 및 계정 연결 검증은 여기서 provider 무관하게 처리한다.
   //
-  // 이메일이 일치해도 기존 유저의 provider가 다르면 병합하지 않고 거부한다 -
-  // 그렇지 않으면 이메일만 보고 "같은 사람"으로 오인해 계정이 뒤바뀔 수 있음
-  // (계정 연결 혼동). 새 provider를 추가해도 이 검증이 그대로 적용된다.
+  // 계정의 신원은 (provider, providerId)다. 이메일은 연락처일 뿐이라 신원 조회에 쓰지 않는다.
+  // provider가 실제 이메일을 준 경우 같은 이메일의 다른 계정(예: 로컬 가입)과 자동으로
+  // 병합하지 않는다 - 가입 시 이메일 유니크 위반이 409(ConflictException)로 올라간다.
+  // 새 provider를 추가해도 이 규칙이 그대로 적용된다.
   private async loginWithSocialProvider(
     provider: Provider,
     userInfo: SocialOAuthUserInfo,
   ) {
-    let user = await this.userService.findByEmail(userInfo.email);
-
-    if (user && user.provider !== provider) {
-      throw new ConflictException('이미 다른 방식으로 가입된 이메일입니다.');
-    }
-
-    if (!user) {
-      user = await this.userService.createOAuthUser({ ...userInfo, provider });
-    }
+    const user =
+      (await this.userService.findBySocialIdentity(
+        provider,
+        userInfo.providerId,
+      )) ?? (await this.userService.createOAuthUser({ ...userInfo, provider }));
 
     return {
       token: this.issueTokens({ sub: user.id }),

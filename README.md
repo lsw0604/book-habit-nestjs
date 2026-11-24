@@ -71,9 +71,10 @@ erDiagram
 
     USER {
         int id PK
-        string email
+        string email "연락처, 소셜 계정은 null 가능"
         string name
         Provider provider "LOCAL / KAKAO"
+        string providerId "소셜 계정의 신원, LOCAL이면 null"
     }
     BOOK {
         int id PK
@@ -236,6 +237,6 @@ src/
 - **총 페이지 수는 사용자가 보정할 수 있습니다.** 오래된 책은 어느 API에도 쪽수가 없고, 전자책은 같은 ISBN이라도 쪽수가 다릅니다. 그래서 `MyBook.totalPage`가 있으면 그 값을, 없으면 `Book.totalPage`를 씁니다.
 - **YES24가 채우는 건 페이지 수와 상품 링크뿐**입니다. YES24와 확인한 저장 허용 범위이며, 링크는 출처 표기 의무라 클라이언트가 화면에 보여야 합니다.
 - **책은 서재에 담을 때만 `Book`으로 저장**합니다. 검색과 상세 조회(GET)는 DB를 쓰지 않습니다.
-- **소셜 계정은 이메일과 비밀번호를 바꿀 수 없습니다.** 카카오 계정의 식별자가 합성 이메일이라, 바꾸면 다음 로그인에 빈 새 계정이 만들어집니다.
+- **소셜 계정의 신원은 `(provider, providerId)`이고 이메일은 연락처일 뿐**입니다. 카카오는 실제 이메일을 주지 않아 `email`이 `null`일 수 있습니다. 소셜 계정도 연락처 이메일은 바꿀 수 있지만 비밀번호는 설정할 수 없습니다(로컬 로그인 경로가 열리기 때문).
 - **Prisma 관계 필터에서 `undefined`는 조용히 무시**됩니다. `userId`가 `undefined`이면 "내 것만" 필터가 "전체 허용"이 되므로, 로그인한 엔드포인트만 `userId`를 필터에 넣고 익명 경로에는 owner 분기를 아예 두지 않습니다.
 - 더 자세한 규칙과 이유는 [CLAUDE.md](CLAUDE.md)에 있습니다.

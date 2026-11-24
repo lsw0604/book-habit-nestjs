@@ -5,7 +5,6 @@ import { ConfigService } from '@nestjs/config';
 import { of, throwError } from 'rxjs';
 import type { AxiosError } from 'axios';
 import { KakaoOAuthService } from './kakao-oauth.service';
-import { KAKAO_SYNTHETIC_EMAIL_DOMAIN } from '../../../user/user.constants';
 import type {
   KakaoAccessTokenResponse,
   KakaoUserInfoResponse,
@@ -145,10 +144,10 @@ describe('KakaoOAuthService', () => {
     });
   });
 
-  describe('합성 이메일 생성', () => {
-    // 카카오는 비즈니스 인증 없이 실제 이메일을 주지 않으므로 kakao_id로 합성한다.
-    // 이 도메인은 로컬 회원가입에서 예약어로 차단되어야 계정 연결 혼동을 막을 수 있다.
-    it('kakao_id 기반으로 합성 이메일과 이름을 만든다', async () => {
+  describe('사용자 정보 변환', () => {
+    // 카카오는 비즈니스 인증 없이 실제 이메일을 주지 않는다. 신원은 회원번호(providerId)로만
+    // 잡고, email에 신원을 합성해 넣지 않는다.
+    it('회원번호를 providerId로 쓰고 email은 null로 둔다', async () => {
       mockHappyPath(fakeUserInfo({ id: 98765 }));
 
       const result = await service.exchangeCodeForUserInfo(
@@ -156,7 +155,8 @@ describe('KakaoOAuthService', () => {
         'https://cb',
       );
 
-      expect(result.email).toBe(`98765@${KAKAO_SYNTHETIC_EMAIL_DOMAIN}`);
+      expect(result.providerId).toBe('98765');
+      expect(result.email).toBeNull();
       expect(result.name).toBe('kakao_98765');
       expect(result.profile).toBe('https://img.kakao.com/thumb.jpg');
     });

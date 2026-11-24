@@ -61,7 +61,7 @@ export class UserController {
   @ApiResponseDto(UserResponseDto)
   @ApiErrorResponse(
     HttpStatus.BAD_REQUEST,
-    '사용할 수 없는 이메일 도메인, 또는 소셜 계정의 이메일·비밀번호 변경 시도',
+    '요청 값이 올바르지 않음, 또는 소셜 계정의 비밀번호 설정 시도',
   )
   @ApiUnauthorizedResponse()
   @ApiErrorResponse(HttpStatus.FORBIDDEN, '본인 계정이 아님')
