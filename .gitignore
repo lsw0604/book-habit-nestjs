@@ -54,3 +54,5 @@ lerna-debug.log*
 /docs/
 
 /.vscode/
+# Claude Code local config and skills
+/.claude/
