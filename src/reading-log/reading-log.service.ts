@@ -23,7 +23,6 @@ export class ReadingLogService {
     private readonly myBookService: MyBookService,
   ) {}
 
-  /** 사용자가 직접 입력한 값이 있으면 그 값, 없으면 책 정보의 값 (resolveTotalPage). */
   private async getTotalPage(myBookId: number) {
     const myBook = await this.prismaService.myBook.findUniqueOrThrow({
       where: { id: myBookId },
@@ -96,7 +95,6 @@ export class ReadingLogService {
     return Math.round((endTime.getTime() - startTime.getTime()) / 60_000);
   }
 
-  /** startPage/endPage, startTime/endTime의 논리적 모순과 총 페이지 수(resolveTotalPage) 초과 여부를 검증한다. */
   private assertLogConsistency(
     input: {
       startPage: number;

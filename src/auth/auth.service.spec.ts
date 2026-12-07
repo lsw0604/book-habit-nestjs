@@ -91,8 +91,6 @@ describe('AuthService', () => {
       await expect(service.me(1)).resolves.toEqual({ id: 1 });
     });
 
-    // 탈퇴 후 남은 access token으로 부르면 404가 아니라 "세션 끝남"(401)이어야
-    // 클라이언트의 공통 401 처리가 로그인 화면으로 보낸다.
     it('유저가 없으면(탈퇴) NotFound 대신 UnauthorizedException을 던진다', async () => {
       userService.findOne.mockRejectedValue(new NotFoundException());
 
@@ -152,7 +150,6 @@ describe('AuthService', () => {
 
       const result = await service.login('a@a.com', 'password1234');
 
-      // password뿐 아니라 문서에 없는 providerId·createdAt·updatedAt도 나가지 않는다.
       expect(Object.keys(result.user).sort()).toEqual(
         Object.keys(UserResponseSelect).sort(),
       );

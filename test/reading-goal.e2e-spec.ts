@@ -14,9 +14,7 @@ interface GoalBody {
   targetValue: number;
 }
 
-// 연간 목표를 month NULL로 저장하던 때는 MySQL 유니크 인덱스가 NULL끼리 같은 값으로
-// 보지 않아, 같은 연도·지표의 연간 목표가 409 없이 몇 개든 들어갔다. 유니크 제약은
-// mock Prisma로는 확인할 수 없으므로 실제 DB로 확인한다.
+// 연간 목표 중복을 막는 유니크 제약(month 0 저장)은 mock Prisma로 확인할 수 없어 실제 DB로 확인한다.
 describe('ReadingGoal (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;

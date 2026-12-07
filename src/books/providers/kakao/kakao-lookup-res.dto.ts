@@ -29,7 +29,7 @@ export class KakaoLookupResDto {
   /**
    * thumbnail은 카카오 리사이즈 URL(R120x174)이고, 원본 주소가 fname 파라미터에 들어 있다.
    * "https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F1467038%3F..."
-   * → "https://t1.daumcdn.net/lbook/image/1467038?..." (약 460x680, 알라딘 cover500과 비슷)
+   * → "https://t1.daumcdn.net/lbook/image/1467038?..." (약 460x680)
    * 원본을 못 꺼내면 thumbnail을 그대로 쓴다.
    */
   static toOriginalCover(thumbnail: string | null): string | null {

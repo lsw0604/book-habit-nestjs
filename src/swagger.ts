@@ -5,13 +5,7 @@ import {
   REFRESH_TOKEN_COOKIE,
 } from './auth/auth.constants';
 
-// 인증 스킴은 쿠키다. 예전에는 .addBearerAuth()가 있었는데 Bearer 헤더를 읽는
-// 코드가 어디에도 없어서(AccessTokenStrategy는 쿠키만 본다) Swagger UI의
-// Authorize에 토큰을 넣어도 아무 일이 없었다. 쿠키 스킴의 이름은
-// auth.constants.ts의 쿠키 이름과 맞추고, 가드가 붙은 엔드포인트에는
-// @ApiAccessCookieAuth()를 붙여야 "보호된 엔드포인트"로 표시된다.
-//
-// main.ts와 분리한 이유: 명세 파일만 뽑는 스크립트(docs 참고)가 이 설정을
+// main.ts와 분리한 이유: 명세 파일만 뽑는 스크립트가 이 설정을
 // 그대로 import해야 한다. 각자 DocumentBuilder를 만들면 servers·securitySchemes가
 // 조용히 갈라져서, 생성된 명세가 실제로 뜨는 서버와 달라진다.
 export function buildSwaggerDocument(app: INestApplication) {

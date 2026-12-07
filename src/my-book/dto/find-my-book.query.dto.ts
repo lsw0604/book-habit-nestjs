@@ -27,7 +27,7 @@ export class FindMyBookQueryDto {
     example: 4,
   })
   @IsOptional()
-  @Type(() => Number) // Query String -> Number 변환
+  @Type(() => Number)
   @IsInt({ message: '평점은 정수여야 합니다.' })
   @Min(0, { message: '평점은 0 이상이어야 합니다.' })
   @Max(5, { message: '평점은 5 이하여야 합니다.' })
@@ -48,7 +48,7 @@ export class FindMyBookQueryDto {
     default: 1,
   })
   @IsOptional()
-  @Type(() => Number) // Query String -> Number 변환
+  @Type(() => Number)
   @IsInt({ message: '페이지 번호는 정수여야 합니다.' })
   @Min(1, { message: '페이지 번호는 1 이상이어야 합니다.' })
   page: number = 1;
@@ -68,7 +68,7 @@ export class FindMyBookQueryDto {
     default: 2000,
   })
   @IsOptional()
-  @Type(() => Number) // Query String -> Number 변환
+  @Type(() => Number)
   @IsInt({ message: '페이지당 항목 수는 정수여야 합니다.' })
   @Min(1, { message: '페이지당 항목 수는 1 이상이어야 합니다.' })
   @Max(2000, { message: '페이지당 항목 수는 2000 이하여야 합니다.' })

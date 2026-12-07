@@ -160,8 +160,8 @@ describe('Auth (e2e)', () => {
       );
     });
   });
-  // refresh token은 서명만 확인하면 통과해서, 탈퇴한 계정의 토큰으로도 access token이
-  // 다시 발급됐다. RefreshTokenStrategy가 실제 DB로 유저를 확인하는지는 e2e에서만 보인다.
+
+  // RefreshTokenStrategy가 실제 DB로 유저를 확인하는지는 e2e에서만 보인다.
   describe('탈퇴 이후', () => {
     let accessTokenCookie: string;
     let refreshTokenCookie: string;
@@ -200,7 +200,6 @@ describe('Auth (e2e)', () => {
       expect(res.get('Set-Cookie')).toBeUndefined();
     });
 
-    // userId FK를 가진 행을 만들면 외래 키 위반(P2003)이 나는데, 처리하지 않으면 500이었다.
     it('남은 access_token으로 독서 목표를 만들면 500이 아니라 401이다', async () => {
       await request(app.getHttpServer())
         .post('/api/reading-goal')

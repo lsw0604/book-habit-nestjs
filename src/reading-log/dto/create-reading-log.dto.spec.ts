@@ -25,7 +25,6 @@ describe('CreateReadingLogDto', () => {
   });
 
   // memo 컬럼은 VarChar(500)이라, 검증이 없으면 초과 입력이 DB 레벨에서 터진다.
-  // readingMood(enum)를 없애고 감상까지 memo에 적게 되면서 긴 입력 가능성이 커졌다.
   describe('memo 길이 검증', () => {
     it('500자까지는 통과한다', () => {
       const errors = validateDto(basePayload({ memo: 'ㄱ'.repeat(500) }));
@@ -69,7 +68,7 @@ describe('CreateReadingLogDto', () => {
   describe('제거된 필드 거부', () => {
     it.each([
       ['readingMood', 'INSPIRED'],
-      // 이제 서버가 startTime~endTime에서 파생하므로 클라이언트가 보내면 안 된다.
+      // 서버가 startTime~endTime에서 파생한다.
       ['readingMinutes', 60],
     ])('%s를 보내면 거부한다', (field, value) => {
       const errors = validateDto(basePayload({ [field]: value }));

@@ -9,7 +9,6 @@ import type { AxiosResponse } from 'axios';
  * 프로덕션 코드에서 import하면 안 된다.
  */
 
-/** Prisma가 던지는 것과 같은 형태의 알려진 에러를 만든다 (P2002/P2025 분기 테스트용). */
 export function createPrismaError(
   code: string,
   meta?: Record<string, unknown>,
@@ -47,12 +46,10 @@ export function callWhere(mockFn: jest.Mock): Record<string, unknown> {
   return (firstCallArg(mockFn) as { where: Record<string, unknown> }).where;
 }
 
-/** 목에 전달된 Prisma 인자의 data를 꺼낸다. */
 export function callData<T = Record<string, unknown>>(mockFn: jest.Mock): T {
   return (firstCallArg(mockFn) as { data: T }).data;
 }
 
-/** HttpService 목이 반환할 성공 응답을 만든다. */
 export function fakeAxiosResponse<T>(data: T): AxiosResponse<T> {
   return {
     data,

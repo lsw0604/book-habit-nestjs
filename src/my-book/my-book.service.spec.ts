@@ -134,7 +134,6 @@ describe('MyBookService', () => {
       });
     });
 
-    // include였을 때 userId·bookId가 문서 없이 응답에 실렸다.
     it('상세 조회는 응답 필드를 MyBookDetailSelect로 고르며 userId·bookId를 싣지 않는다', async () => {
       prismaService.myBook.findFirst.mockResolvedValue(fakeMyBookDetail());
 
@@ -337,7 +336,6 @@ describe('MyBookService', () => {
     });
   });
 
-  // 사용자가 직접 입력한 MyBook.totalPage가 있으면 Book.totalPage 대신 그 값을 쓴다(resolveTotalPage).
   describe('update - 직접 입력한 총 페이지 수(totalPage)', () => {
     beforeEach(() => {
       prismaService.myBook.update.mockResolvedValue(fakeMyBookDetail());
@@ -603,8 +601,6 @@ describe('MyBookService', () => {
       });
     });
 
-    // 정렬 방향과 무관하게 한 번도 안 읽은 책(lastReadAt: null)은 항상 뒤로 보낸다.
-    // asc로 뒤집는다고 "안 읽은 책 먼저"가 되면 안 된다는 것이 이 규칙의 핵심.
     it.each(['asc', 'desc'] as const)(
       'order가 %s여도 lastReadAt이 null인 항목은 항상 뒤로 정렬한다',
       async (order) => {
@@ -681,7 +677,6 @@ describe('MyBookService', () => {
       const result = await service.findByIsbn(7, '9788996991342');
 
       expect(result).toMatchObject({ id: 1 });
-      // 한줄평이 사라져 _count에는 독서 기록 수만 남는다.
       expect(result?._count).toEqual({ readingLog: 2 });
     });
   });

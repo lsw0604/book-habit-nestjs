@@ -199,8 +199,6 @@ export class AuthController {
     });
   }
 
-  // access token이 없거나 만료되면 401을 던짐 - 다른 보호된 엔드포인트와 동일하게,
-  // 클라이언트의 공통 401 인터셉터(리프레시 시도 → 실패 시 로그인 페이지로)가 처리하도록 함.
   @Get('me')
   @UseGuards(AccessTokenGuard)
   @ApiAccessCookieAuth()
