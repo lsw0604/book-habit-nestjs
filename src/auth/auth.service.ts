@@ -1,4 +1,8 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Provider } from '@prisma/client';
@@ -32,8 +36,17 @@ export class AuthService {
     };
   }
 
-  me(userId: number) {
-    return this.userService.findOne(userId);
+  // 세션(access token)은 살아 있는데 계정이 없으면 "그런 유저 없음"(404)이 아니라
+  // "세션이 끝났다"(401)로 답한다. 그래야 클라이언트의 공통 401 처리가 로그인으로 보낸다.
+  async me(userId: number) {
+    try {
+      return await this.userService.findOne(userId);
+    } catch (error) {
+      if (error instanceof NotFoundException) {
+        throw new UnauthorizedException('탈퇴했거나 존재하지 않는 계정입니다.');
+      }
+      throw error;
+    }
   }
 
   async login(email: string, password: string) {

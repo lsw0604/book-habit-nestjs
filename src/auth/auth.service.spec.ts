@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { UnauthorizedException } from '@nestjs/common';
+import { NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { Provider } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { AuthService } from './auth.service';
@@ -26,6 +26,7 @@ describe('AuthService', () => {
     findByEmail: jest.Mock;
     findBySocialIdentity: jest.Mock;
     createOAuthUser: jest.Mock;
+    findOne: jest.Mock;
   };
   let jwtService: { sign: jest.Mock };
   let kakaoOAuthService: { exchangeCodeForUserInfo: jest.Mock };
@@ -37,6 +38,7 @@ describe('AuthService', () => {
       findByEmail: jest.fn(),
       findBySocialIdentity: jest.fn(),
       createOAuthUser: jest.fn(),
+      findOne: jest.fn(),
     };
     jwtService = {
       sign: jest.fn(
@@ -79,6 +81,22 @@ describe('AuthService', () => {
         accessToken: 'signed:access-secret',
         refreshToken: 'signed:refresh-secret',
       });
+    });
+  });
+
+  describe('me', () => {
+    it('유저가 있으면 그대로 돌려준다', async () => {
+      userService.findOne.mockResolvedValue({ id: 1 });
+
+      await expect(service.me(1)).resolves.toEqual({ id: 1 });
+    });
+
+    // 탈퇴 후 남은 access token으로 부르면 404가 아니라 "세션 끝남"(401)이어야
+    // 클라이언트의 공통 401 처리가 로그인 화면으로 보낸다.
+    it('유저가 없으면(탈퇴) NotFound 대신 UnauthorizedException을 던진다', async () => {
+      userService.findOne.mockRejectedValue(new NotFoundException());
+
+      await expect(service.me(1)).rejects.toThrow(UnauthorizedException);
     });
   });
 

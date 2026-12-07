@@ -7,7 +7,7 @@ import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
 
 interface AuthMeBody {
-  data: { user: { email: string } };
+  data: { user: { id: number; email: string } };
 }
 
 // signup -> login -> me -> refresh -> logout으로 이어지는 인증 흐름을
@@ -22,6 +22,12 @@ describe('Auth (e2e)', () => {
     email: `e2e-auth-${Date.now()}@example.com`,
     password: 'password1234',
     name: 'e2e 테스터',
+  };
+
+  const withdrawnUser = {
+    email: `e2e-auth-withdrawn-${Date.now()}@example.com`,
+    password: 'password1234',
+    name: 'e2e 탈퇴 테스터',
   };
 
   // 다음 요청에 보낼 "name=value"만 필요할 때 사용 (Set-Cookie의 속성은 제외).
@@ -59,7 +65,9 @@ describe('Auth (e2e)', () => {
   });
 
   afterAll(async () => {
-    await prisma.user.deleteMany({ where: { email: testUser.email } });
+    await prisma.user.deleteMany({
+      where: { email: { in: [testUser.email, withdrawnUser.email] } },
+    });
     await app.close();
   });
 
@@ -150,6 +158,53 @@ describe('Auth (e2e)', () => {
       expect(findRawCookie(setCookie, 'refresh_token')).toMatch(
         /Expires=Thu, 01 Jan 1970/,
       );
+    });
+  });
+  // refresh token은 서명만 확인하면 통과해서, 탈퇴한 계정의 토큰으로도 access token이
+  // 다시 발급됐다. RefreshTokenStrategy가 실제 DB로 유저를 확인하는지는 e2e에서만 보인다.
+  describe('탈퇴 이후', () => {
+    let accessTokenCookie: string;
+    let refreshTokenCookie: string;
+
+    beforeAll(async () => {
+      const signup = await request(app.getHttpServer())
+        .post('/api/auth/signup')
+        .send(withdrawnUser)
+        .expect(201);
+
+      const setCookie = signup.get('Set-Cookie') as unknown as string[];
+      accessTokenCookie = extractCookie(setCookie, 'access_token');
+      refreshTokenCookie = extractCookie(setCookie, 'refresh_token');
+      const userId = (signup.body as AuthMeBody).data.user.id;
+
+      const removed = await request(app.getHttpServer())
+        .delete(`/api/user/${userId}`)
+        .set('Cookie', [accessTokenCookie])
+        .expect(200);
+
+      const removedCookies = removed.get('Set-Cookie') as unknown as string[];
+      expect(findRawCookie(removedCookies, 'access_token')).toMatch(
+        /Expires=Thu, 01 Jan 1970/,
+      );
+      expect(findRawCookie(removedCookies, 'refresh_token')).toMatch(
+        /Path=\/api\/auth;.*Expires=Thu, 01 Jan 1970/,
+      );
+    });
+
+    it('남은 refresh_token으로는 access token을 재발급하지 않는다(401)', async () => {
+      const res = await request(app.getHttpServer())
+        .post('/api/auth/refresh')
+        .set('Cookie', [refreshTokenCookie])
+        .expect(401);
+
+      expect(res.get('Set-Cookie')).toBeUndefined();
+    });
+
+    it('남은 access_token으로 /auth/me를 부르면 404가 아니라 401이다', async () => {
+      await request(app.getHttpServer())
+        .get('/api/auth/me')
+        .set('Cookie', [accessTokenCookie])
+        .expect(401);
     });
   });
 });
