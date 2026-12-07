@@ -87,8 +87,14 @@ export class AuthController {
     description: 'access_token·refresh_token 쿠키를 함께 발급한다.',
   })
   @ApiResponseDto(AuthUserResponseDto)
-  @ApiErrorResponse(HttpStatus.UNAUTHORIZED, '이메일 또는 비밀번호 불일치')
-  @ApiErrorResponse(HttpStatus.CONFLICT, '이미 다른 방식으로 가입된 이메일')
+  @ApiErrorResponse(
+    HttpStatus.BAD_REQUEST,
+    '이메일 형식이 아니거나 비밀번호가 8자 미만',
+  )
+  @ApiErrorResponse(
+    HttpStatus.UNAUTHORIZED,
+    '이메일 또는 비밀번호 불일치, 또는 비밀번호가 없는 소셜 계정',
+  )
   @ApiErrorResponse(HttpStatus.TOO_MANY_REQUESTS, '분당 5회 초과')
   @ResponseMessage('로그인되었습니다.')
   async login(

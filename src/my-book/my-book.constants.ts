@@ -1,6 +1,23 @@
 import { Prisma } from '@prisma/client';
+import { MyBookResponseDto } from './dto/my-book-response.dto';
 
-export const MyBookDetailInclude = {
+/**
+ * 상세 응답(create/findOne/findByIsbn/update)의 필드. MyBookResponseDto와 1:1이다.
+ * include는 MyBook의 모든 컬럼(userId·bookId 포함)을 함께 실으므로 select로 고른다.
+ * DTO에 필드를 추가하고 여기를 빠뜨리면 satisfies가 컴파일 에러를 낸다.
+ */
+export const MyBookDetailSelect = {
+  id: true,
+  status: true,
+  rating: true,
+  currentPage: true,
+  totalPage: true,
+  readCount: true,
+  startedAt: true,
+  finishedAt: true,
+  lastReadAt: true,
+  createdAt: true,
+  updatedAt: true,
   book: {
     select: {
       title: true,
@@ -20,7 +37,7 @@ export const MyBookDetailInclude = {
       readingLog: true,
     },
   },
-} satisfies Prisma.MyBookInclude;
+} satisfies Prisma.MyBookSelect & Record<keyof MyBookResponseDto, unknown>;
 
 export const MyBooksListSelect = {
   id: true,

@@ -10,6 +10,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { PrismaErrorUtil } from '../common';
+import { UserResponseSelect } from './user-response.select';
 
 const PASSWORD_SALT_ROUNDS = 10;
 
@@ -34,7 +35,7 @@ export class UserService {
     try {
       return await this.prisma.user.create({
         data: { ...createUserDto, password: hashedPassword },
-        omit: { password: true },
+        select: UserResponseSelect,
       });
     } catch (error) {
       throw this.mapUniqueConstraintError(error);
@@ -74,7 +75,7 @@ export class UserService {
   async findOne(id: number) {
     const user = await this.prisma.user.findUnique({
       where: { id },
-      omit: { password: true },
+      select: UserResponseSelect,
     });
 
     if (!user) {
@@ -119,7 +120,7 @@ export class UserService {
       return await this.prisma.user.update({
         where: { id },
         data,
-        omit: { password: true },
+        select: UserResponseSelect,
       });
     } catch (error) {
       throw this.mapUniqueConstraintError(error);
@@ -131,7 +132,7 @@ export class UserService {
 
     return this.prisma.user.delete({
       where: { id },
-      omit: { password: true },
+      select: UserResponseSelect,
     });
   }
 

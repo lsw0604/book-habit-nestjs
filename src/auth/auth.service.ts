@@ -5,6 +5,7 @@ import { Provider } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { UserService } from '../user/user.service';
 import { CreateUserDto } from '../user/dto/create-user.dto';
+import { toUserResponse } from '../user/user-response.select';
 import { JwtPayload } from './types';
 import { KakaoOAuthService, SocialOAuthUserInfo } from './providers';
 
@@ -54,7 +55,7 @@ export class AuthService {
 
     return {
       token: this.issueTokens({ sub: user.id }),
-      user: this.toPublicUser(user),
+      user: toUserResponse(user),
     };
   }
 
@@ -97,7 +98,7 @@ export class AuthService {
 
     return {
       token: this.issueTokens({ sub: user.id }),
-      user: this.toPublicUser(user),
+      user: toUserResponse(user),
     };
   }
 
@@ -128,15 +129,5 @@ export class AuthService {
   // 그대로 캐스팅함.
   private expiresIn(key: string) {
     return this.configService.getOrThrow<string>(key) as never;
-  }
-
-  // findByEmail()은 비밀번호 해시 비교를 위해 password를 포함해서 반환하므로,
-  // 컨트롤러 응답으로 내보내기 전에 반드시 이걸 거쳐서 password를 제거해야 함.
-  private toPublicUser<T extends { password: string | null }>(
-    user: T,
-  ): Omit<T, 'password'> {
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { password: _password, ...publicUser } = user;
-    return publicUser;
   }
 }

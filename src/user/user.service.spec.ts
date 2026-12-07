@@ -7,6 +7,7 @@ import {
 import { Provider } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { UserService } from './user.service';
+import { UserResponseSelect } from './user-response.select';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   callData,
@@ -70,10 +71,12 @@ describe('UserService', () => {
       expect(bcryptHash).toHaveBeenCalledWith('password1234', 10);
       const data = callData<{ password: string }>(prismaService.user.create);
       expect(data.password).toBe('hashed-password');
-      const omitArg = firstCallArg(prismaService.user.create) as {
-        omit: { password: boolean };
+      const arg = firstCallArg(prismaService.user.create) as {
+        select: unknown;
+        omit?: unknown;
       };
-      expect(omitArg.omit).toEqual({ password: true });
+      expect(arg.select).toBe(UserResponseSelect);
+      expect(arg.omit).toBeUndefined();
     });
 
     it('이미 가입된 이메일이면(P2002) ConflictException을 던진다', async () => {
@@ -165,6 +168,18 @@ describe('UserService', () => {
       prismaService.user.findUnique.mockResolvedValue(null);
 
       await expect(service.findOne(999)).rejects.toThrow(NotFoundException);
+    });
+
+    // omit({ password })였을 때 providerId·createdAt이 문서 없이 응답에 실렸다.
+    it('응답 필드를 UserResponseSelect로 골라서 조회한다', async () => {
+      prismaService.user.findUnique.mockResolvedValue({ id: 1 });
+
+      await service.findOne(1);
+
+      expect(prismaService.user.findUnique).toHaveBeenCalledWith({
+        where: { id: 1 },
+        select: UserResponseSelect,
+      });
     });
   });
 
@@ -281,7 +296,7 @@ describe('UserService', () => {
 
       expect(prismaService.user.delete).toHaveBeenCalledWith({
         where: { id: 1 },
-        omit: { password: true },
+        select: UserResponseSelect,
       });
     });
   });

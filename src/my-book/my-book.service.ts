@@ -15,7 +15,7 @@ import {
 } from '../common';
 import { CreateMyBookDto } from './dto/create-my-book.dto';
 import { UpdateMyBookDto } from './dto/update-my-book.dto';
-import { MyBookDetailInclude, MyBooksListSelect } from './my-book.constants';
+import { MyBookDetailSelect, MyBooksListSelect } from './my-book.constants';
 import { MyBookDetail } from './my-book.types';
 
 @Injectable()
@@ -96,7 +96,7 @@ export class MyBookService {
     try {
       const myBook = await this.prismaService.myBook.create({
         data,
-        include: MyBookDetailInclude,
+        select: MyBookDetailSelect,
       });
       return this.toDetailResponse(myBook);
     } catch (error) {
@@ -108,7 +108,7 @@ export class MyBookService {
   }
 
   /**
-   * MyBookDetailInclude로 조회한 결과를 응답 형태로 변환한다.
+   * MyBookDetailSelect로 조회한 결과를 응답 형태로 변환한다.
    * book.pubDate는 검색 결과·도서 상세와 같은 'YYYY-MM-DD'로 바꾼다(formatDateOnly 참고).
    */
   private toDetailResponse(myBook: MyBookDetail) {
@@ -168,7 +168,7 @@ export class MyBookService {
   async findOne(userId: number, id: number) {
     const myBook = await this.prismaService.myBook.findFirst({
       where: { id, userId },
-      include: MyBookDetailInclude,
+      select: MyBookDetailSelect,
     });
 
     if (!myBook) {
@@ -193,7 +193,7 @@ export class MyBookService {
   async findByIsbn(userId: number, isbn: string) {
     const myBook = await this.prismaService.myBook.findFirst({
       where: { userId, book: { isbn } },
-      include: MyBookDetailInclude,
+      select: MyBookDetailSelect,
     });
 
     return myBook ? this.toDetailResponse(myBook) : null;
@@ -251,7 +251,7 @@ export class MyBookService {
           totalPage: updateMyBookDto.totalPage,
         }),
       },
-      include: MyBookDetailInclude,
+      select: MyBookDetailSelect,
     });
 
     return this.toDetailResponse(updated);

@@ -8,6 +8,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { PrismaErrorUtil } from '../common';
 import { CreateReadingGoalDto } from './dto/create-reading-goal.dto';
 import { UpdateReadingGoalDto } from './dto/update-reading-goal.dto';
+import { ReadingGoalResponseSelect } from './reading-goal.constants';
 
 @Injectable()
 export class ReadingGoalService {
@@ -17,6 +18,7 @@ export class ReadingGoalService {
     try {
       return await this.prismaService.readingGoal.create({
         data: { ...dto, userId },
+        select: ReadingGoalResponseSelect,
       });
     } catch (error) {
       if (PrismaErrorUtil.isUniqueConstraintViolation(error, 'userId')) {
@@ -35,6 +37,7 @@ export class ReadingGoalService {
 
     return this.prismaService.readingGoal.findMany({
       where,
+      select: ReadingGoalResponseSelect,
       orderBy: [{ year: 'desc' }, { month: 'asc' }],
     });
   }
@@ -42,6 +45,7 @@ export class ReadingGoalService {
   async findOne(userId: number, id: number) {
     const readingGoal = await this.prismaService.readingGoal.findFirst({
       where: { id, userId },
+      select: ReadingGoalResponseSelect,
     });
 
     if (!readingGoal) {
@@ -57,6 +61,7 @@ export class ReadingGoalService {
     return this.prismaService.readingGoal.update({
       where: { id, userId },
       data: { ...dto },
+      select: ReadingGoalResponseSelect,
     });
   }
 

@@ -10,7 +10,7 @@ import {
   Patch,
   UseGuards,
 } from '@nestjs/common';
-import { ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { UserService } from './user.service';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UserResponseDto } from './dto/user-response.dto';
@@ -18,6 +18,7 @@ import {
   ApiErrorResponse,
   ApiResponseDto,
   ApiUnauthorizedResponse,
+  ApiIdParam,
 } from '../common';
 import { AccessTokenGuard } from '../auth/guards';
 import { ApiAccessCookieAuth, CurrentUser } from '../auth/decorators';
@@ -41,7 +42,7 @@ export class UserController {
 
   @Get(':id')
   @ApiOperation({ summary: '유저 단건 조회 (본인만)' })
-  @ApiParam({ name: 'id', description: 'User ID. 본인 ID만 허용된다' })
+  @ApiIdParam('id', 'User ID. 본인 ID만 허용된다')
   @ApiResponseDto(UserResponseDto)
   @ApiUnauthorizedResponse()
   @ApiErrorResponse(HttpStatus.FORBIDDEN, '본인 계정이 아님')
@@ -57,12 +58,10 @@ export class UserController {
 
   @Patch(':id')
   @ApiOperation({ summary: '유저 정보 수정 (본인만)' })
-  @ApiParam({ name: 'id', description: 'User ID. 본인 ID만 허용된다' })
+  @ApiIdParam('id', 'User ID. 본인 ID만 허용된다', {
+    badRequest: '요청 값이 올바르지 않음, 또는 소셜 계정의 비밀번호 설정 시도',
+  })
   @ApiResponseDto(UserResponseDto)
-  @ApiErrorResponse(
-    HttpStatus.BAD_REQUEST,
-    '요청 값이 올바르지 않음, 또는 소셜 계정의 비밀번호 설정 시도',
-  )
   @ApiUnauthorizedResponse()
   @ApiErrorResponse(HttpStatus.FORBIDDEN, '본인 계정이 아님')
   @ApiErrorResponse(HttpStatus.NOT_FOUND, '해당 유저를 찾을 수 없음')
@@ -79,7 +78,7 @@ export class UserController {
 
   @Delete(':id')
   @ApiOperation({ summary: '유저 삭제 (본인만)' })
-  @ApiParam({ name: 'id', description: 'User ID. 본인 ID만 허용된다' })
+  @ApiIdParam('id', 'User ID. 본인 ID만 허용된다')
   @ApiResponseDto(UserResponseDto, {
     description: '삭제된 유저 정보를 data로 돌려준다',
   })
