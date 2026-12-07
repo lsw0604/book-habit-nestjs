@@ -1,8 +1,8 @@
 import { Prisma } from '@prisma/client';
-import { MyBookDetailInclude, MyBooksListSelect } from './my-book.constants';
+import { MyBookDetailSelect, MyBooksListSelect } from './my-book.constants';
 
 export type MyBookDetail = Prisma.MyBookGetPayload<{
-  include: typeof MyBookDetailInclude;
+  select: typeof MyBookDetailSelect;
 }>;
 
 export type MyBookList = Prisma.MyBookGetPayload<{

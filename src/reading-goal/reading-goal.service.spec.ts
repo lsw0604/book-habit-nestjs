@@ -2,11 +2,13 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { ReadingGoalMetric } from '@prisma/client';
 import { ReadingGoalService } from './reading-goal.service';
+import { ReadingGoalResponseSelect } from './reading-goal.constants';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   callData,
   callWhere,
   createPrismaError,
+  firstCallArg,
 } from '../common/testing/test-helpers';
 
 describe('ReadingGoalService', () => {
@@ -105,6 +107,23 @@ describe('ReadingGoalService', () => {
 
       await expect(service.findOne(1, 999)).rejects.toThrow(NotFoundException);
     });
+
+    it('응답 필드를 ReadingGoalResponseSelect로 골라 userId를 싣지 않는다', async () => {
+      prismaService.readingGoal.findFirst.mockResolvedValue({ id: 1 });
+      prismaService.readingGoal.findMany.mockResolvedValue([]);
+
+      await service.findOne(1, 1);
+      await service.findAll(1);
+
+      for (const fn of [
+        prismaService.readingGoal.findFirst,
+        prismaService.readingGoal.findMany,
+      ]) {
+        const { select } = firstCallArg(fn) as { select: object };
+        expect(select).toBe(ReadingGoalResponseSelect);
+      }
+      expect(ReadingGoalResponseSelect).not.toHaveProperty('userId');
+    });
   });
 
   describe('update', () => {
@@ -129,6 +148,7 @@ describe('ReadingGoalService', () => {
       expect(prismaService.readingGoal.update).toHaveBeenCalledWith({
         where: { id: 1, userId: 1 },
         data: { targetValue: 30 },
+        select: ReadingGoalResponseSelect,
       });
     });
   });

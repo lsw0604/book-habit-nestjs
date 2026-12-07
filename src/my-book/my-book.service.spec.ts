@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { MyBookStatus, Prisma } from '@prisma/client';
 import { MyBookService } from './my-book.service';
+import { MyBookDetailSelect } from './my-book.constants';
 import { PrismaService } from '../prisma/prisma.service';
 import { BooksService } from '../books/books.service';
 import {
@@ -130,6 +131,22 @@ describe('MyBookService', () => {
         id: 42,
         userId: 7,
       });
+    });
+
+    // include였을 때 userId·bookId가 문서 없이 응답에 실렸다.
+    it('상세 조회는 응답 필드를 MyBookDetailSelect로 고르며 userId·bookId를 싣지 않는다', async () => {
+      prismaService.myBook.findFirst.mockResolvedValue(fakeMyBookDetail());
+
+      await service.findOne(7, 42);
+
+      const arg = firstCallArg(prismaService.myBook.findFirst) as {
+        select: Record<string, unknown>;
+        include?: unknown;
+      };
+      expect(arg.select).toBe(MyBookDetailSelect);
+      expect(arg.include).toBeUndefined();
+      expect(arg.select).not.toHaveProperty('userId');
+      expect(arg.select).not.toHaveProperty('bookId');
     });
 
     it('findOne은 소유하지 않은 항목이면 NotFoundException을 던진다', async () => {
