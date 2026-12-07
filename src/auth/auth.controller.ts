@@ -16,8 +16,12 @@ import { ConfigService } from '@nestjs/config';
 import { Throttle } from '@nestjs/throttler';
 import type { CookieOptions, Request, Response } from 'express';
 import { AuthService, AuthTokens } from './auth.service';
-import { CreateUserDto } from '../user/dto/create-user.dto';
-import { AuthUserResponseDto, KakaoCallbackQueryDto, LoginDto } from './dto';
+import {
+  AuthUserResponseDto,
+  KakaoCallbackQueryDto,
+  LoginDto,
+  SignupDto,
+} from './dto';
 import {
   ApiCreatedResponseDto,
   ApiErrorResponse,
@@ -68,10 +72,10 @@ export class AuthController {
   @ApiErrorResponse(HttpStatus.TOO_MANY_REQUESTS, '분당 5회 초과')
   @ResponseMessage('회원가입이 완료되었습니다.')
   async signUp(
-    @Body() createUserDto: CreateUserDto,
+    @Body() signupDto: SignupDto,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const response = await this.authService.signUp(createUserDto);
+    const response = await this.authService.signUp(signupDto);
 
     this.setAuthCookies(res, response.token);
 

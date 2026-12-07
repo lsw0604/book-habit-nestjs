@@ -1,4 +1,4 @@
-import { PaginationUtil } from './pagination.utils';
+import { PaginationUtil } from './pagination.util';
 
 describe('PaginationUtil', () => {
   describe('getSkipTake', () => {

@@ -1,2 +1,2 @@
 export * from './pagination.dto';
-export * from './pagination.utils';
+export * from './pagination.util';

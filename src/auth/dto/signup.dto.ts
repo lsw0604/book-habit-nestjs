@@ -11,7 +11,7 @@ import {
 } from 'class-validator';
 import { Gender } from '@prisma/client';
 
-export class CreateUserDto {
+export class SignupDto {
   @ApiProperty({
     description: '이메일',
     example: 'user@example.com',

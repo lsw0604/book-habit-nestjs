@@ -15,7 +15,7 @@ import {
  * 저장용 형태(BookLookupResDto)와 일부러 분리했다. 저장용은 Book 필드와 정확히 같아야
  * 하지만, 응답은 화면에 필요한 만큼만 보내도 되므로 둘은 따로 바뀔 수 있다.
  */
-export class BookDetailResDto {
+export class BookDetailResponseDto {
   @ApiProperty({ description: 'ISBN13', example: '9788996991342' })
   isbn: string;
 
@@ -66,7 +66,7 @@ export class BookDetailResDto {
   @ApiProperty({ description: '총 페이지 수', type: Number, nullable: true })
   totalPage: number | null;
 
-  static from(book: Book | BookLookupResDto): BookDetailResDto {
+  static from(book: Book | BookLookupResDto): BookDetailResponseDto {
     return {
       isbn: book.isbn,
       title: book.title,
