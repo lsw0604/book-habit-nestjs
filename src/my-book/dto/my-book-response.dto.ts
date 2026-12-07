@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { MyBookStatus } from '@prisma/client';
-import { PaginationMeta, PaginationResponse } from '../../common/pagination';
+import { PaginationMeta, PaginationResponse } from '../../common';
 import {
   BookCoverImageApiProperty,
   BookThumbnailApiProperty,
