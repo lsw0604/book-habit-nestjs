@@ -3,7 +3,7 @@
  *
  * Book 모델 필드와 정확히 같아야 한다. BooksService.findOrCreate가 이 값을 그대로
  * prisma.book.create에 넘기므로, 필드가 하나라도 남으면 런타임에 Prisma가 거부한다
- * (타입 체크로는 안 잡힌다). API 응답은 BookDetailResDto를 쓴다.
+ * (타입 체크로는 안 잡힌다). API 응답은 BookDetailResponseDto를 쓴다.
  */
 export class BookLookupResDto {
   isbn: string;

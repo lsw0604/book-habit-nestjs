@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { BookDetailResDto } from './dto/book-detail-res.dto';
+import { BookDetailResponseDto } from './dto/book-detail-response.dto';
 import { BookLookupResDto } from './dto/book-lookup-res.dto';
 import { BookLookupService } from './book-lookup.service';
 
@@ -21,10 +21,10 @@ export class BooksService {
    * DB에 있으면 그 행으로 응답해 서재에 담긴 책과 상세 화면이 같은 값을 보게 하고,
    * 없을 때만 외부에서 조회한다(저장하지 않음).
    */
-  public async findDetailByIsbn(isbn: string): Promise<BookDetailResDto> {
+  public async findDetailByIsbn(isbn: string): Promise<BookDetailResponseDto> {
     const local = await this.prisma.book.findUnique({ where: { isbn } });
 
-    return BookDetailResDto.from(local ?? (await this.lookup(isbn)));
+    return BookDetailResponseDto.from(local ?? (await this.lookup(isbn)));
   }
 
   public async findOrCreate(isbn: string) {
