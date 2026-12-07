@@ -85,6 +85,15 @@ export class UserService {
     return user;
   }
 
+  // refresh token처럼 DB를 거치지 않고 발급된 토큰의 주인이 아직 있는지 확인한다.
+  async exists(id: number): Promise<boolean> {
+    const user = await this.prisma.user.findUnique({
+      where: { id },
+      select: { id: true },
+    });
+    return user !== null;
+  }
+
   // 로그인 검증(비밀번호 해시 비교)을 위해 password를 포함해서 조회함.
   // AuthService 내부용이며 이 메서드의 반환값을 그대로 컨트롤러 응답으로 내보내면 안 됨.
   findByEmail(email: string) {

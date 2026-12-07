@@ -163,6 +163,17 @@ describe('UserService', () => {
     });
   });
 
+  describe('exists', () => {
+    it('id로 조회해 있으면 true, 없으면 false를 돌려준다', async () => {
+      prismaService.user.findUnique.mockResolvedValueOnce({ id: 1 });
+      prismaService.user.findUnique.mockResolvedValueOnce(null);
+
+      await expect(service.exists(1)).resolves.toBe(true);
+      await expect(service.exists(2)).resolves.toBe(false);
+      expect(callWhere(prismaService.user.findUnique)).toEqual({ id: 1 });
+    });
+  });
+
   describe('findOne', () => {
     it('존재하지 않으면 NotFoundException을 던진다', async () => {
       prismaService.user.findUnique.mockResolvedValue(null);

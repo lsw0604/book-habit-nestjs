@@ -8,8 +8,11 @@ import {
   Param,
   ParseIntPipe,
   Patch,
+  Res,
   UseGuards,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { Response } from 'express';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { UserService } from './user.service';
 import { UpdateUserDto } from './dto/update-user.dto';
@@ -23,6 +26,7 @@ import {
 import { AccessTokenGuard } from '../auth/guards';
 import { ApiAccessCookieAuth, CurrentUser } from '../auth/decorators';
 import type { JwtPayload } from '../auth/types';
+import { clearAuthCookies } from '../auth/auth-cookie.util';
 
 // 이 컨트롤러는 "내 계정"만 다룬다.
 //
@@ -38,7 +42,10 @@ import type { JwtPayload } from '../auth/types';
 @UseGuards(AccessTokenGuard)
 @Controller('user')
 export class UserController {
-  constructor(private readonly userService: UserService) {}
+  constructor(
+    private readonly userService: UserService,
+    private readonly configService: ConfigService,
+  ) {}
 
   @Get(':id')
   @ApiOperation({ summary: '유저 단건 조회 (본인만)' })
@@ -80,18 +87,23 @@ export class UserController {
   @ApiOperation({ summary: '유저 삭제 (본인만)' })
   @ApiIdParam('id', 'User ID. 본인 ID만 허용된다')
   @ApiResponseDto(UserResponseDto, {
-    description: '삭제된 유저 정보를 data로 돌려준다',
+    description:
+      '삭제된 유저 정보를 data로 돌려주고 access/refresh 쿠키를 지운다',
   })
   @ApiUnauthorizedResponse()
   @ApiErrorResponse(HttpStatus.FORBIDDEN, '본인 계정이 아님')
   @ApiErrorResponse(HttpStatus.NOT_FOUND, '해당 유저를 찾을 수 없음')
-  remove(
+  async remove(
     @CurrentUser() user: JwtPayload,
     @Param('id', ParseIntPipe) id: number,
+    @Res({ passthrough: true }) res: Response,
   ) {
     this.assertSelf(user.sub, id);
 
-    return this.userService.remove(id);
+    const removed = await this.userService.remove(id);
+    // 탈퇴와 함께 세션도 끝낸다. 쿠키가 남으면 브라우저가 지워진 계정의 토큰을 계속 보낸다.
+    clearAuthCookies(res, this.configService.get('NODE_ENV') === 'production');
+    return removed;
   }
 
   // User는 소유권이 관계를 거치지 않고 자기 자신이라, 다른 도메인처럼 where에

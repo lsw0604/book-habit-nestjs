@@ -43,6 +43,7 @@ import {
   REFRESH_TOKEN_COOKIE,
   REFRESH_TOKEN_COOKIE_PATH,
 } from './auth.constants';
+import { authCookieBaseOptions, clearAuthCookies } from './auth-cookie.util';
 
 @ApiTags('Auth')
 @Controller('auth')
@@ -184,7 +185,7 @@ export class AuthController {
   @ApiVoidResponseDto('access_token 쿠키 재발급됨 (응답 data 없음)')
   @ApiErrorResponse(
     HttpStatus.UNAUTHORIZED,
-    'refresh_token 쿠키가 없거나 만료됨',
+    'refresh_token 쿠키가 없거나 만료됨, 또는 탈퇴한 계정',
   )
   @ResponseMessage('access token이 재발급되었습니다.')
   refresh(
@@ -205,7 +206,10 @@ export class AuthController {
   @ApiAccessCookieAuth()
   @ApiOperation({ summary: '내 정보 조회' })
   @ApiResponseDto(AuthUserResponseDto)
-  @ApiUnauthorizedResponse()
+  @ApiErrorResponse(
+    HttpStatus.UNAUTHORIZED,
+    'access_token 쿠키가 없거나 만료됨, 또는 탈퇴한 계정',
+  )
   @ResponseMessage('로그인 상태를 조회했습니다.')
   async me(@CurrentUser() user: JwtPayload) {
     return {
@@ -225,11 +229,7 @@ export class AuthController {
   @ApiUnauthorizedResponse()
   @ResponseMessage('로그아웃되었습니다.')
   logout(@Res({ passthrough: true }) res: Response) {
-    res.clearCookie(ACCESS_TOKEN_COOKIE, this.baseCookieOptions());
-    res.clearCookie(REFRESH_TOKEN_COOKIE, {
-      ...this.baseCookieOptions(),
-      path: REFRESH_TOKEN_COOKIE_PATH,
-    });
+    clearAuthCookies(res, this.isProduction());
   }
 
   private redirectToLogin(res: Response, error: string) {
@@ -264,10 +264,10 @@ export class AuthController {
   }
 
   private baseCookieOptions(): CookieOptions {
-    return {
-      httpOnly: true,
-      sameSite: 'lax',
-      secure: this.configService.get('NODE_ENV') === 'production',
-    };
+    return authCookieBaseOptions(this.isProduction());
+  }
+
+  private isProduction(): boolean {
+    return this.configService.get('NODE_ENV') === 'production';
   }
 }

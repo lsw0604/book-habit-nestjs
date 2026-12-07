@@ -84,6 +84,11 @@ npm run prisma:studio     # open Prisma Studio GUI
 `src/auth`: local (email/password) and Kakao OAuth login. It issues a JWT **access + refresh token pair as httpOnly cookies**. There is no Bearer scheme — `AccessTokenStrategy` reads only the cookie. Swagger declares two `apiKey`-in-cookie schemes named after the cookies themselves; pass `addCookieAuth`'s third argument (`securityName`), or both register as `cookie` and the second overwrites the first. Mark guarded endpoints with `@ApiAccessCookieAuth()` / `@ApiRefreshCookieAuth()` (`src/auth/decorators`) or Swagger shows them as public. Do **not** mark `OptionalAccessTokenGuard` endpoints — declaring security there would claim the cookie is required.
 
 - `POST /auth/signup|login|kakao/callback` set `access_token` (path `/`) and `refresh_token`. The refresh cookie's path is `/api/auth` only (`REFRESH_TOKEN_COOKIE_PATH` in [auth.constants.ts](src/auth/auth.constants.ts)). `POST /auth/refresh` reissues the access token.
+- **Ending a session.** Tokens are stateless, so a deleted account's tokens stay validly signed.
+  - `RefreshTokenStrategy` checks `UserService.exists` and 401s a missing user, so a withdrawn account can't mint new access tokens.
+  - The access-token guard does **not** hit the DB (15-minute lifetime, every request).
+  - `GET /auth/me` maps a missing user to 401, not 404, so the client's shared 401 handling logs them out.
+  - `DELETE /user/:id` clears both cookies. It uses the same `clearAuthCookies` ([auth-cookie.util.ts](src/auth/auth-cookie.util.ts)) as logout.
 - Guards (`src/auth/guards`):
   - `AccessTokenGuard` returns 401 without a valid cookie; it's the default for logged-in endpoints.
   - `OptionalAccessTokenGuard` never rejects. `@CurrentUser()` becomes `JwtPayload | undefined`. No controller uses it since `public-review` was removed; it stays for the next anonymous-read endpoint.
