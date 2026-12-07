@@ -140,6 +140,8 @@ Every resource is scoped to its owner. *How* depends on whether the model has a 
   - `GET /tag?query=` autocompletes on `value` OR `chosung`, the Korean initial consonants from `es-hangul`'s `getChoseong`. `chosung` is internal: always exclude it with an explicit `select` (`MyBookTagSelect`).
   - Removing the last `MyBookTag` does **not** delete its `Tag`. An inline "delete if orphaned" check races a concurrent attach and could cascade-delete that request's new row. Orphan cleanup belongs in a batch job.
 - **`reading-goal`**: a yearly (`month: null`) or monthly target per `ReadingGoalMetric`, unique `[userId, year, month, metric]`.
+  - **A yearly goal is stored as `month = 0`**, not `NULL` (`YEARLY_GOAL_MONTH`). MySQL unique indexes treat `NULL`s as distinct, so with `NULL` the same yearly goal could be created any number of times. The API still says `month: null`; `ReadingGoalService` converts both ways, and nothing else should see the `0`. This is covered by [test/reading-goal.e2e-spec.ts](test/reading-goal.e2e-spec.ts).
+  - Any future nullable column in a unique key has the same trap.
   - It has a direct `userId`, so updates and deletes are one-step.
   - `year`/`month`/`metric` are immutable identity (not in `UpdateReadingGoalDto`). Changing them means delete + recreate.
 - **`book-note`**: a private, book-level note per `MyBook` (unique `myBookId`), written against a reading-method template (`BookNoteTemplate`: 한 문장 정리, 본깨적, KWL, 3-2-1, 자유). It's **private only**: no `isPublic`, no feed, no likes (the app is personal-first).

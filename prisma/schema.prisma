@@ -171,11 +171,14 @@ model Quote {
 }
 
 // 기간별 독서 목표 (연간: month=null / 월간: month 값 있음)
+// 연간 목표는 month = 0으로 저장한다(API에서는 month: null). NULL로 두면 MySQL 유니크
+// 인덱스가 NULL끼리 같은 값으로 보지 않아, 같은 연도·지표의 연간 목표가 몇 개든 들어간다.
+// 0 <-> null 변환은 ReadingGoalService에서만 한다.
 model ReadingGoal {
   id          Int               @id @default(autoincrement())
   userId      Int
   year        Int
-  month       Int?
+  month       Int
   metric      ReadingGoalMetric
   targetValue Int
   createdAt   DateTime          @default(now())

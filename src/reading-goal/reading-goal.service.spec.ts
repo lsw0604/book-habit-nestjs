@@ -45,10 +45,11 @@ describe('ReadingGoalService', () => {
   });
 
   describe('create', () => {
-    it('userId를 포함해 생성한다', async () => {
-      prismaService.readingGoal.create.mockResolvedValue({ id: 1 });
+    // 연간 목표를 NULL로 저장하면 MySQL 유니크가 NULL끼리 같은 값으로 보지 않아 중복이 들어갔다.
+    it('month를 생략하면(연간) DB에는 0으로 저장하고 응답은 month: null이다', async () => {
+      prismaService.readingGoal.create.mockResolvedValue({ id: 1, month: 0 });
 
-      await service.create(1, {
+      const result = await service.create(1, {
         year: 2026,
         metric: ReadingGoalMetric.BOOK_COUNT,
         targetValue: 20,
@@ -56,10 +57,28 @@ describe('ReadingGoalService', () => {
 
       expect(callData(prismaService.readingGoal.create)).toEqual({
         year: 2026,
+        month: 0,
         metric: ReadingGoalMetric.BOOK_COUNT,
         targetValue: 20,
         userId: 1,
       });
+      expect(result.month).toBeNull();
+    });
+
+    it('월간 목표는 month를 그대로 저장하고 돌려준다', async () => {
+      prismaService.readingGoal.create.mockResolvedValue({ id: 2, month: 3 });
+
+      const result = await service.create(1, {
+        year: 2026,
+        month: 3,
+        metric: ReadingGoalMetric.BOOK_COUNT,
+        targetValue: 2,
+      });
+
+      expect(
+        callData<{ month: number }>(prismaService.readingGoal.create).month,
+      ).toBe(3);
+      expect(result.month).toBe(3);
     });
 
     it('같은 [userId, year, month, metric] 조합이 이미 있으면(P2002) ConflictException을 던진다', async () => {
@@ -106,6 +125,17 @@ describe('ReadingGoalService', () => {
       prismaService.readingGoal.findFirst.mockResolvedValue(null);
 
       await expect(service.findOne(1, 999)).rejects.toThrow(NotFoundException);
+    });
+
+    it('조회 응답에서 연간 목표(month 0)는 month: null로 바뀐다', async () => {
+      prismaService.readingGoal.findMany.mockResolvedValue([
+        { id: 1, month: 0 },
+        { id: 2, month: 5 },
+      ]);
+
+      const result = await service.findAll(1, 2026);
+
+      expect(result.map((goal) => goal.month)).toEqual([null, 5]);
     });
 
     it('응답 필드를 ReadingGoalResponseSelect로 골라 userId를 싣지 않는다', async () => {
