@@ -1,6 +1,6 @@
 import { applyDecorators, HttpStatus, Type } from '@nestjs/common';
 import { ApiExtraModels, ApiResponse, getSchemaPath } from '@nestjs/swagger';
-import { ResponseDto } from './response.dto';
+import { ResponseDto } from '../response/response.dto';
 
 // ResponseDtoInterceptor가 실제로 응답을 { success, statusCode, message, data }로
 // 감싸는데, 컨트롤러 메서드에 @ApiOkResponse({ type: Dto })만 붙이면 Swagger는

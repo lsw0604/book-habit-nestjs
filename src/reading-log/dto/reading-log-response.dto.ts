@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { PaginationMeta, PaginationResponse } from '../../common/pagination';
+import { PaginationMeta, PaginationResponse } from '../../common';
 import { BookThumbnailApiProperty } from '../../books/dto/book-image.api-property';
 
 export class ReadingLogResponseDto {

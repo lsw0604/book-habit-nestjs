@@ -1,5 +1,6 @@
 export * from './pagination';
 export * from './response';
+export * from './swagger';
 export * from './prisma-error.util';
 export * from './logging';
 export * from './book-page.util';
