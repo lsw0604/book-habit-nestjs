@@ -1,6 +1,6 @@
 import { applyDecorators, HttpStatus } from '@nestjs/common';
 import { ApiExtraModels, ApiResponse, getSchemaPath } from '@nestjs/swagger';
-import { ResponseDto } from './response.dto';
+import { ResponseDto } from '../response/response.dto';
 
 // ResponseExceptionFilter가 모든 예외를 ResponseDto.error()로 정규화하므로,
 // 에러 응답의 스키마는 상태 코드와 무관하게 하나뿐이다(success:false +

@@ -7,7 +7,7 @@ import {
 import { Observable, map } from 'rxjs';
 import type { Response } from 'express';
 import { ResponseDto } from './response.dto';
-import { RESPONSE_MESSAGE_METADATA_KEY } from './response.constants';
+import { RESPONSE_MESSAGE_METADATA_KEY } from './response-message.decorator';
 import { Reflector } from '@nestjs/core';
 
 @Injectable()
