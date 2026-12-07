@@ -12,7 +12,7 @@ import {
   UseGuards,
   ParseIntPipe,
 } from '@nestjs/common';
-import { ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ReadingLogService } from './reading-log.service';
 import { CreateReadingLogDto } from './dto/create-reading-log.dto';
 import { UpdateReadingLogDto } from './dto/update-reading-log.dto';
@@ -27,6 +27,7 @@ import {
   ApiResponseDto,
   ApiUnauthorizedResponse,
   ApiVoidResponseDto,
+  ApiIdParam,
 } from '../common';
 import { AccessTokenGuard } from '../auth/guards';
 import { ApiAccessCookieAuth, CurrentUser } from '../auth/decorators';
@@ -81,7 +82,7 @@ export class ReadingLogController {
 
   @Get(':id')
   @ApiOperation({ summary: '독서 기록 단건 조회' })
-  @ApiParam({ name: 'id', description: 'ReadingLog ID' })
+  @ApiIdParam('id', 'ReadingLog ID')
   @ApiResponseDto(ReadingLogResponseDto)
   @ApiUnauthorizedResponse()
   @ApiErrorResponse(HttpStatus.NOT_FOUND, '기록이 없거나 본인 것이 아님')
@@ -98,12 +99,11 @@ export class ReadingLogController {
     description:
       '부모 MyBook의 진행 상태를 같은 트랜잭션에서 재동기화한다. 재계산은 실제 최신 기록 기준이라 과거 기록을 고쳐도 진행률이 깨지지 않는다.',
   })
-  @ApiParam({ name: 'id', description: 'ReadingLog ID' })
+  @ApiIdParam('id', 'ReadingLog ID', {
+    badRequest:
+      '미래 날짜 / 존재하지 않는 날짜 / endPage < startPage / endTime <= startTime / 페이지 상한 초과',
+  })
   @ApiResponseDto(ReadingLogResponseDto)
-  @ApiErrorResponse(
-    HttpStatus.BAD_REQUEST,
-    '미래 날짜 / 존재하지 않는 날짜 / endPage < startPage / endTime <= startTime / 페이지 상한 초과',
-  )
   @ApiUnauthorizedResponse()
   @ApiErrorResponse(HttpStatus.NOT_FOUND, '기록이 없거나 본인 것이 아님')
   update(
@@ -116,7 +116,7 @@ export class ReadingLogController {
 
   @Delete(':id')
   @ApiOperation({ summary: '독서 기록 삭제' })
-  @ApiParam({ name: 'id', description: 'ReadingLog ID' })
+  @ApiIdParam('id', 'ReadingLog ID')
   @ApiVoidResponseDto('삭제됨')
   @ApiUnauthorizedResponse()
   @ApiErrorResponse(HttpStatus.NOT_FOUND, '기록이 없거나 본인 것이 아님')

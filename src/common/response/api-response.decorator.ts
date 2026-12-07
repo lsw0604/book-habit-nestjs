@@ -37,7 +37,8 @@ export const ApiResponseDto = <TModel extends Type>(
     ApiExtraModels(ResponseDto, model),
     ApiResponse({
       status: options?.status ?? HttpStatus.OK,
-      description: options?.description,
+      // OpenAPI에서 응답 description은 필수다. 비워 두면 빈 문자열로 나간다.
+      description: options?.description ?? '성공',
       schema: {
         allOf: [
           { $ref: getSchemaPath(ResponseDto) },
@@ -59,4 +60,9 @@ export const ApiResponseDto = <TModel extends Type>(
 export const ApiCreatedResponseDto = <TModel extends Type>(
   model: TModel,
   options?: { isArray?: boolean; description?: string },
-) => ApiResponseDto(model, { ...options, status: HttpStatus.CREATED });
+) =>
+  ApiResponseDto(model, {
+    ...options,
+    description: options?.description ?? '생성됨',
+    status: HttpStatus.CREATED,
+  });

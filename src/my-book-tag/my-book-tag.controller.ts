@@ -11,7 +11,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { ApiOperation, ApiParam, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { MyBookTagService } from './my-book-tag.service';
 import { CreateMyBookTagDto } from './dto/create-my-book-tag.dto';
 import { MyBookTagResponseDto } from './dto/my-book-tag-response.dto';
@@ -21,6 +21,7 @@ import {
   ApiResponseDto,
   ApiUnauthorizedResponse,
   ApiVoidResponseDto,
+  ApiIdParam,
 } from '../common';
 import { AccessTokenGuard } from '../auth/guards';
 import { ApiAccessCookieAuth, CurrentUser } from '../auth/decorators';
@@ -38,6 +39,10 @@ export class MyBookTagController {
   })
   @ApiCreatedResponseDto(MyBookTagResponseDto)
   @ApiUnauthorizedResponse()
+  @ApiErrorResponse(
+    HttpStatus.BAD_REQUEST,
+    'myBookId가 1 이상의 정수가 아니거나 tagValue가 비었거나 30자 초과',
+  )
   @ApiErrorResponse(HttpStatus.NOT_FOUND, '서재 항목이 없거나 본인 것이 아님')
   @ApiErrorResponse(HttpStatus.CONFLICT, '이미 등록된 태그')
   create(@CurrentUser() user: JwtPayload, @Body() dto: CreateMyBookTagDto) {
@@ -49,6 +54,7 @@ export class MyBookTagController {
   @ApiQuery({ name: 'myBookId', type: Number, description: 'MyBook ID' })
   @ApiResponseDto(MyBookTagResponseDto, { isArray: true })
   @ApiUnauthorizedResponse()
+  @ApiErrorResponse(HttpStatus.BAD_REQUEST, 'myBookId가 없거나 정수가 아님')
   @ApiErrorResponse(HttpStatus.NOT_FOUND, '서재 항목이 없거나 본인 것이 아님')
   findAll(
     @CurrentUser() user: JwtPayload,
@@ -62,7 +68,7 @@ export class MyBookTagController {
     summary:
       '서재 항목에서 태그 제거 (Tag 자체는 삭제하지 않고 재사용을 위해 유지)',
   })
-  @ApiParam({ name: 'id', description: 'MyBookTag ID (Tag ID가 아니다)' })
+  @ApiIdParam('id', 'MyBookTag ID (Tag ID가 아니다)')
   @ApiVoidResponseDto('태그 연결만 끊김 (Tag 자체는 유지)')
   @ApiUnauthorizedResponse()
   @ApiErrorResponse(HttpStatus.NOT_FOUND, '태그 연결이 없거나 본인 것이 아님')

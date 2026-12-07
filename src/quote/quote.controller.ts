@@ -12,7 +12,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { QuoteService } from './quote.service';
 import { CreateQuoteDto } from './dto/create-quote.dto';
 import { UpdateQuoteDto } from './dto/update-quote.dto';
@@ -24,6 +24,7 @@ import {
   ApiResponseDto,
   ApiUnauthorizedResponse,
   ApiVoidResponseDto,
+  ApiIdParam,
 } from '../common';
 import { AccessTokenGuard } from '../auth/guards';
 import { ApiAccessCookieAuth, CurrentUser } from '../auth/decorators';
@@ -57,6 +58,10 @@ export class QuoteController {
   })
   @ApiResponseDto(QuoteResponseDto, { isArray: true })
   @ApiUnauthorizedResponse()
+  @ApiErrorResponse(
+    HttpStatus.BAD_REQUEST,
+    'myBookId가 없거나 myBookId·readingLogId가 1 이상의 정수가 아님',
+  )
   @ApiErrorResponse(HttpStatus.NOT_FOUND, '서재 항목이 없거나 본인 것이 아님')
   findAll(@CurrentUser() user: JwtPayload, @Query() query: FindQuoteQueryDto) {
     return this.quoteService.findAll(user.sub, query);
@@ -64,7 +69,7 @@ export class QuoteController {
 
   @Get(':id')
   @ApiOperation({ summary: '인용구 단건 조회' })
-  @ApiParam({ name: 'id', description: 'Quote ID' })
+  @ApiIdParam('id', 'Quote ID')
   @ApiResponseDto(QuoteResponseDto)
   @ApiUnauthorizedResponse()
   @ApiErrorResponse(HttpStatus.NOT_FOUND, '인용구가 없거나 본인 것이 아님')
@@ -79,13 +84,11 @@ export class QuoteController {
   @ApiOperation({
     summary: '인용구 수정 (readingLogId: null이면 독서 기록 연결 해제)',
   })
-  @ApiParam({ name: 'id', description: 'Quote ID' })
+  @ApiIdParam('id', 'Quote ID', {
+    badRequest: '페이지가 이 책의 총 페이지 수를 초과함',
+  })
   @ApiResponseDto(QuoteResponseDto)
   @ApiUnauthorizedResponse()
-  @ApiErrorResponse(
-    HttpStatus.BAD_REQUEST,
-    '페이지가 이 책의 총 페이지 수를 초과함',
-  )
   @ApiErrorResponse(
     HttpStatus.NOT_FOUND,
     '인용구가 없거나 본인 것이 아님, 또는 readingLogId가 이 책의 독서 기록이 아님',
@@ -100,7 +103,7 @@ export class QuoteController {
 
   @Delete(':id')
   @ApiOperation({ summary: '인용구 삭제' })
-  @ApiParam({ name: 'id', description: 'Quote ID' })
+  @ApiIdParam('id', 'Quote ID')
   @ApiVoidResponseDto('삭제됨')
   @ApiUnauthorizedResponse()
   @ApiErrorResponse(HttpStatus.NOT_FOUND, '인용구가 없거나 본인 것이 아님')

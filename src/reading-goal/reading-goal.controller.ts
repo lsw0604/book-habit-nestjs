@@ -12,7 +12,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ReadingGoalService } from './reading-goal.service';
 import { CreateReadingGoalDto } from './dto/create-reading-goal.dto';
 import { UpdateReadingGoalDto } from './dto/update-reading-goal.dto';
@@ -24,6 +24,7 @@ import {
   ApiResponseDto,
   ApiUnauthorizedResponse,
   ApiVoidResponseDto,
+  ApiIdParam,
 } from '../common';
 import { AccessTokenGuard } from '../auth/guards';
 import { ApiAccessCookieAuth, CurrentUser } from '../auth/decorators';
@@ -43,6 +44,10 @@ export class ReadingGoalController {
   })
   @ApiCreatedResponseDto(ReadingGoalResponseDto)
   @ApiUnauthorizedResponse()
+  @ApiErrorResponse(
+    HttpStatus.BAD_REQUEST,
+    'year가 2000 미만, month가 1~12 밖, metric이 허용 값이 아님, 또는 targetValue가 1 미만',
+  )
   @ApiErrorResponse(HttpStatus.CONFLICT, '같은 연도·월·지표의 목표가 이미 있음')
   create(@CurrentUser() user: JwtPayload, @Body() dto: CreateReadingGoalDto) {
     return this.readingGoalService.create(user.sub, dto);
@@ -52,6 +57,10 @@ export class ReadingGoalController {
   @ApiOperation({ summary: '독서 목표 목록 조회 (연도/월 필터)' })
   @ApiResponseDto(ReadingGoalResponseDto, { isArray: true })
   @ApiUnauthorizedResponse()
+  @ApiErrorResponse(
+    HttpStatus.BAD_REQUEST,
+    'year가 2000 미만이거나 month가 1~12 밖',
+  )
   findAll(
     @CurrentUser() user: JwtPayload,
     @Query() query: FindReadingGoalQueryDto,
@@ -61,7 +70,7 @@ export class ReadingGoalController {
 
   @Get(':id')
   @ApiOperation({ summary: '독서 목표 단건 조회' })
-  @ApiParam({ name: 'id', description: 'ReadingGoal ID' })
+  @ApiIdParam('id', 'ReadingGoal ID')
   @ApiResponseDto(ReadingGoalResponseDto)
   @ApiUnauthorizedResponse()
   @ApiErrorResponse(HttpStatus.NOT_FOUND, '목표가 없거나 본인 것이 아님')
@@ -74,7 +83,9 @@ export class ReadingGoalController {
 
   @Patch(':id')
   @ApiOperation({ summary: '독서 목표 수정 (목표 값)' })
-  @ApiParam({ name: 'id', description: 'ReadingGoal ID' })
+  @ApiIdParam('id', 'ReadingGoal ID', {
+    badRequest: 'targetValue가 1 미만이거나 정수가 아님',
+  })
   @ApiResponseDto(ReadingGoalResponseDto)
   @ApiUnauthorizedResponse()
   @ApiErrorResponse(HttpStatus.NOT_FOUND, '목표가 없거나 본인 것이 아님')
@@ -88,7 +99,7 @@ export class ReadingGoalController {
 
   @Delete(':id')
   @ApiOperation({ summary: '독서 목표 삭제' })
-  @ApiParam({ name: 'id', description: 'ReadingGoal ID' })
+  @ApiIdParam('id', 'ReadingGoal ID')
   @ApiVoidResponseDto('삭제됨')
   @ApiUnauthorizedResponse()
   @ApiErrorResponse(HttpStatus.NOT_FOUND, '목표가 없거나 본인 것이 아님')
