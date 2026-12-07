@@ -49,7 +49,6 @@ describe('ReadingGoalService', () => {
   });
 
   describe('create', () => {
-    // 연간 목표를 NULL로 저장하면 MySQL 유니크가 NULL끼리 같은 값으로 보지 않아 중복이 들어갔다.
     it('month를 생략하면(연간) DB에는 0으로 저장하고 응답은 month: null이다', async () => {
       prismaService.readingGoal.create.mockResolvedValue({ id: 1, month: 0 });
 

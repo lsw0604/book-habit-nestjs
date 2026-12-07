@@ -49,8 +49,6 @@ export class ReadingLogListBookDto {
   thumbnail: string | null;
 }
 
-// 전체 조회(myBookId 미지정)에서는 여러 책이 섞이므로, 단건 응답과 달리
-// 항목마다 어떤 책인지 알 수 있어야 한다.
 export class ReadingLogListItemDto extends ReadingLogResponseDto {
   @ApiProperty({ description: '책 정보', type: ReadingLogListBookDto })
   book: ReadingLogListBookDto;

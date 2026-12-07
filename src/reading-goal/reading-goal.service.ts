@@ -32,7 +32,6 @@ export class ReadingGoalService {
       if (PrismaErrorUtil.isUniqueConstraintViolation(error, 'userId')) {
         throw new ConflictException('이미 등록된 독서 목표입니다.');
       }
-      // 탈퇴 후 남은 access token(수명 15분)으로 만들면 userId FK가 없어 P2003이 난다.
       if (PrismaErrorUtil.isForeignKeyViolation(error, 'userId')) {
         throw new WithdrawnUserException();
       }
@@ -91,7 +90,6 @@ export class ReadingGoalService {
     }
   }
 
-  // DB의 month 0(연간)을 API 계약의 null로 되돌린다.
   private toResponse({ month, ...rest }: ReadingGoalRow) {
     return { ...rest, month: month === YEARLY_GOAL_MONTH ? null : month };
   }

@@ -21,7 +21,6 @@ export class ResponseDtoInterceptor<T> implements NestInterceptor<
     context: ExecutionContext,
     next: CallHandler,
   ): Observable<ResponseDto<T | null>> {
-    // 메타데이터에서 메시지 가져오기 (상태 코드는 HttpCode 데코레이터를 사용)
     const apiResponse = this.reflector.get<{ message?: string }>(
       RESPONSE_MESSAGE_METADATA_KEY,
       context.getHandler(),
@@ -34,7 +33,6 @@ export class ResponseDtoInterceptor<T> implements NestInterceptor<
           .switchToHttp()
           .getResponse<Response>().statusCode;
 
-        // HttpCode 데코레이터로 설정된 상태 코드를 사용
         if (statusCode === 201) {
           return ResponseDto.created(
             data,

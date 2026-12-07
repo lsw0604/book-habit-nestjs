@@ -113,10 +113,7 @@ export class MyBookService {
     }
   }
 
-  /**
-   * MyBookDetailSelect로 조회한 결과를 응답 형태로 변환한다.
-   * book.pubDate는 검색 결과·도서 상세와 같은 'YYYY-MM-DD'로 바꾼다(formatDateOnly 참고).
-   */
+  // book.pubDate는 검색 결과·도서 상세와 같은 'YYYY-MM-DD'로 바꾼다(formatDateOnly 참고).
   private toDetailResponse(myBook: MyBookDetail) {
     const { book, ...rest } = myBook;
 

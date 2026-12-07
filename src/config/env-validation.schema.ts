@@ -30,8 +30,7 @@ export const envValidationSchema = Joi.object({
   FRONTEND_URL: Joi.string().uri().required(),
 
   KAKAO_CLIENT_ID: Joi.string().required(),
-  // 이제 프론트 콜백 페이지가 아니라 백엔드 자신의
-  // GET /api/auth/kakao/callback 절대 URL이어야 한다(카카오 콘솔 등록값과 동일).
+  // 백엔드 자신의 GET /api/auth/kakao/callback 절대 URL(카카오 콘솔 등록값과 동일).
   KAKAO_CALLBACK_URL: Joi.string().uri().required(),
   // 카카오 콘솔에서 'client_secret 사용'을 켠 경우에만 필요함 - 끄면 토큰 요청에
   // 아예 실어 보내지 않아야 하므로 optional.

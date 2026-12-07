@@ -28,7 +28,6 @@ export class TagService {
     }
   }
 
-  /** 완성형 문자열(value) 또는 초성(chosung) 어느 쪽으로 검색해도 매칭되도록 두 컬럼을 함께 조회한다. */
   async search(query: string | undefined, limit: number) {
     return this.prismaService.tag.findMany({
       where: query

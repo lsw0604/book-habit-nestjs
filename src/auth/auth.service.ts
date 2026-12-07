@@ -37,8 +37,6 @@ export class AuthService {
     };
   }
 
-  // 세션(access token)은 살아 있는데 계정이 없으면 "그런 유저 없음"(404)이 아니라
-  // "세션이 끝났다"(401)로 답한다. 그래야 클라이언트의 공통 401 처리가 로그인으로 보낸다.
   async me(userId: number) {
     try {
       return await this.userService.findOne(userId);

@@ -71,8 +71,6 @@ export class MyBookController {
     'status·order가 허용 값이 아니거나 minRating(0~5)·page·limit(1~2000) 범위 밖',
   )
   findAll(@CurrentUser() user: JwtPayload, @Query() query: FindMyBookQueryDto) {
-    // page/limit/order의 기본값은 FindMyBookQueryDto 필드 초기값이 유일한
-    // 소스다 - 여기서 또 기본값을 주면 Swagger 문서와 실제 동작이 따로 놀 수 있다.
     const { status, minRating, page, limit, order } = query;
     return this.myBookService.findAll(user.sub, status, {
       page,

@@ -4,7 +4,7 @@ import { IsString } from 'class-validator';
 import { normalizeIsbn13 } from '../../common';
 
 // 서재 등록(CreateMyBookDto)/서재 조회(MyBookIsbnParamDto)와 같은 정규화 규칙을 쓴다.
-// 상세 조회는 Book을 저장하기도 하므로, 규칙이 갈라지면 같은 책이 다른 키로 저장된다.
+// 규칙이 갈라지면 서재에 담긴 책인데도 상세 조회가 DB 행을 못 찾는다.
 export class BookIsbnParamDto {
   @ApiProperty({
     description: 'ISBN (ISBN-10/13, 하이픈 허용 - ISBN-13으로 정규화됨)',

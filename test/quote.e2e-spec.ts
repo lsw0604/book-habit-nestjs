@@ -15,8 +15,7 @@ interface QuoteBody {
   content: string;
 }
 
-// Quote가 ReadingLog에서 분리된 뒤의 실제 동작을 확인한다. 단위 테스트의 mock Prisma로는
-// 확인할 수 없는 것들: 독서 기록 삭제 시 인용이 남고 연결만 풀리는지(SET NULL),
+// 단위 테스트의 mock Prisma로는 확인할 수 없는 것들: 독서 기록 삭제 시 인용이 남고 연결만 풀리는지(SET NULL),
 // 다른 책의 기록 연결을 막는지, 남의 책 인용 목록이 404인지.
 // 책 담기는 외부 API(Kakao)를 타므로 Book/MyBook은 Prisma로 직접 만든다.
 describe('Quote (e2e)', () => {

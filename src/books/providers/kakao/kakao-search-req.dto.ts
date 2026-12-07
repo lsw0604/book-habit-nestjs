@@ -38,7 +38,7 @@ export class KakaoSearchReqDto {
     default: 1,
   })
   @IsOptional()
-  @Type(() => Number) // Query String -> Number 변환
+  @Type(() => Number)
   @IsInt({ message: '페이지 번호는 정수여야 합니다.' })
   @Min(1, { message: '페이지 번호는 1 이상이어야 합니다.' })
   @Max(KAKAO_MAX_PAGE, {
@@ -52,7 +52,7 @@ export class KakaoSearchReqDto {
     default: 10,
   })
   @IsOptional()
-  @Type(() => Number) // Query String -> Number 변환
+  @Type(() => Number)
   @IsInt({ message: '페이지당 결과 수는 정수여야 합니다.' })
   @Min(1, { message: '페이지당 결과 수는 1 이상이어야 합니다.' })
   @Max(KAKAO_MAX_SIZE, {

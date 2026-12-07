@@ -181,7 +181,6 @@ describe('UserService', () => {
       await expect(service.findOne(999)).rejects.toThrow(NotFoundException);
     });
 
-    // omit({ password })였을 때 providerId·createdAt이 문서 없이 응답에 실렸다.
     it('응답 필드를 UserResponseSelect로 골라서 조회한다', async () => {
       prismaService.user.findUnique.mockResolvedValue({ id: 1 });
 

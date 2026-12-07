@@ -42,10 +42,7 @@ export class UserService {
     }
   }
 
-  // 소셜 로그인(OAuth)으로 새로 만드는 유저용. password 없이 가입하는 경로라
-  // bcrypt.hash를 거치지 않음 - create()는 로컬 회원가입 전용으로 password가 필수임.
-  // findByEmail()과 마찬가지로 AuthService 내부용이라 password를 omit하지 않음
-  // (반환값을 그대로 컨트롤러 응답으로 내보내면 안 됨).
+  // AuthService 내부용이라 반환값을 그대로 컨트롤러 응답으로 내보내면 안 된다(toUserResponse).
   //
   // 같은 계정의 첫 로그인이 동시에 두 번 들어오면 (provider, providerId) 유니크에서 한쪽이
   // 진다. 그 경우 실패시키지 않고 먼저 만들어진 유저를 돌려줘 두 요청이 같은 유저로
@@ -85,7 +82,6 @@ export class UserService {
     return user;
   }
 
-  // refresh token처럼 DB를 거치지 않고 발급된 토큰의 주인이 아직 있는지 확인한다.
   async exists(id: number): Promise<boolean> {
     const user = await this.prisma.user.findUnique({
       where: { id },

@@ -18,9 +18,6 @@ export interface KakaoUserInfoResponse {
   };
 }
 
-/**
- * 카카오 OAuth Access Token 응답 스펙
- */
 export interface KakaoAccessTokenResponse {
   access_token: string;
   token_type: string;

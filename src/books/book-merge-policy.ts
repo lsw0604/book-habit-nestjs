@@ -28,8 +28,7 @@ export const BOOK_MERGE_POLICY = {
   pubDate: ['kakao'],
   thumbnail: ['kakao'],
   coverImage: ['kakao'],
-  // 카카오는 쪽수를 주지 않는다. YES24는 2026-11-05에 확인한 102권 중 99권에 값이 있었다.
-  // YES24에 없거나 YES24가 실패하면 null이고, 사용자가 MyBook.totalPage로 직접 입력한다.
+  // 카카오는 쪽수를 주지 않는다. YES24에 없거나 YES24가 실패하면 null이고, 사용자가 MyBook.totalPage로 직접 입력한다.
   totalPage: ['yes24'],
   // YES24 상품 링크만 담는다. 약관상 YES24 데이터(totalPage)를 보여주는 화면의 출처
   // 표기 링크라서, 다른 출처의 링크로 대신하면 클라이언트가 출처를 구분할 수 없다.
