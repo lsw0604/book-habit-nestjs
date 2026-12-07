@@ -3,6 +3,7 @@ import { UnauthorizedException } from '@nestjs/common';
 import { Provider } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { AuthService } from './auth.service';
+import { UserResponseSelect } from '../user/user-response.select';
 import { UserService } from '../user/user.service';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
@@ -115,19 +116,37 @@ describe('AuthService', () => {
       );
     });
 
-    it('로그인에 성공하면 토큰과 password가 제거된 유저를 반환한다', async () => {
+    it('로그인에 성공하면 토큰과 UserResponseDto 필드만 담은 유저를 반환한다', async () => {
       userService.findByEmail.mockResolvedValue({
         id: 1,
         email: 'a@a.com',
         name: '홍길동',
+        birthday: null,
+        gender: null,
+        provider: Provider.LOCAL,
+        profile: null,
         password: 'hashed',
+        providerId: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
       });
       bcryptCompare.mockResolvedValue(true);
 
       const result = await service.login('a@a.com', 'password1234');
 
-      expect(result.user).toEqual({ id: 1, email: 'a@a.com', name: '홍길동' });
-      expect(result.user).not.toHaveProperty('password');
+      // password뿐 아니라 문서에 없는 providerId·createdAt·updatedAt도 나가지 않는다.
+      expect(Object.keys(result.user).sort()).toEqual(
+        Object.keys(UserResponseSelect).sort(),
+      );
+      expect(result.user).toEqual({
+        id: 1,
+        email: 'a@a.com',
+        name: '홍길동',
+        birthday: null,
+        gender: null,
+        provider: Provider.LOCAL,
+        profile: null,
+      });
       expect(result.token).toEqual({
         accessToken: 'signed:access-secret',
         refreshToken: 'signed:refresh-secret',
@@ -189,6 +208,7 @@ describe('AuthService', () => {
 
       // 이메일을 바꿨어도 같은 계정이어야 한다(신원은 이메일이 아니다).
       expect(result.user.id).toBe(3);
+      expect(result.user).not.toHaveProperty('providerId');
       expect(userService.findByEmail).not.toHaveBeenCalled();
       expect(userService.createOAuthUser).not.toHaveBeenCalled();
     });

@@ -98,6 +98,7 @@ Every resource is scoped to its owner. *How* depends on whether the model has a 
 - **Ownership only through a relation** (`ReadingLog`, `MyBookTag`, `BookNote`/`BookNoteSection`): `update()`/`delete()` can't filter through a relation, so these services **assert, then mutate**. First `findFirst({ where: { id, myBook: { userId } } })`, throwing 404 on a miss, then a plain `update/delete({ where: { id } })`. A `deleteMany` with the relation filter that 404s on `count === 0` is the one-query alternative (`BookNoteService.remove`).
 - **Never filter with a possibly-`undefined` `userId`.** Prisma silently drops `undefined` filter keys, so `{ myBook: { userId: undefined } }` matches every row. Guarded endpoints always have a `userId`; any future anonymous read must omit the owner branch, not pass `undefined`.
 - **No `User` relation reaches a response without an explicit `select`.** `User` holds `password`/`email`/`birthday`/`gender`, so a bare `include: { user: true }` leaks the password hash.
+- **Responses pick fields; they never `omit`.** `omit: { password: true }` ships every column added later (that is how `providerId` leaked). `User` responses go through `UserResponseSelect` (queries) or `toUserResponse` (rows that carry `password` for login checks), both in [user-response.select.ts](src/user/user-response.select.ts). Other models likewise use a `select` constant that matches their response DTO, never internal FKs such as `userId`/`bookId`.
 
 ### Domain modules
 
