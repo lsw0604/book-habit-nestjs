@@ -4,15 +4,22 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Provider } from '@prisma/client';
+import { Gender, Provider } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service';
-import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { PrismaErrorUtil } from '../common';
 import { UserResponseSelect } from './user-response.select';
 
 const PASSWORD_SALT_ROUNDS = 10;
+
+export type CreateLocalUserInput = {
+  email: string;
+  password: string;
+  name: string;
+  birthday?: Date;
+  gender?: Gender;
+};
 
 export type CreateOAuthUserInput = {
   providerId: string;
@@ -26,15 +33,15 @@ export type CreateOAuthUserInput = {
 export class UserService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async create(createUserDto: CreateUserDto) {
+  async create(input: CreateLocalUserInput) {
     const hashedPassword = await bcrypt.hash(
-      createUserDto.password,
+      input.password,
       PASSWORD_SALT_ROUNDS,
     );
 
     try {
       return await this.prisma.user.create({
-        data: { ...createUserDto, password: hashedPassword },
+        data: { ...input, password: hashedPassword },
         select: UserResponseSelect,
       });
     } catch (error) {

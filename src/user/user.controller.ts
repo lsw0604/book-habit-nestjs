@@ -31,7 +31,7 @@ import { clearAuthCookies } from '../auth/auth-cookie.util';
 // 이 컨트롤러는 "내 계정"만 다룬다.
 //
 // 가입(POST /user)은 두지 않는다 - AuthController(POST /auth/signup)가 같은
-// CreateUserDto로 유저를 만들면서 세션 쿠키까지 발급하므로, 쿠키를 심지 않는
+// SignupDto로 유저를 만들면서 세션 쿠키까지 발급하므로, 쿠키를 심지 않는
 // 두 번째 가입 경로는 중복이고 가드도 걸 수 없다(가입 전에는 토큰이 없다).
 //
 // 유저 전체 조회(GET /user)도 두지 않는다 - 남의 이메일/생년월일/성별을 보는

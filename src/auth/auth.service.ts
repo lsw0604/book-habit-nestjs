@@ -9,7 +9,7 @@ import { Provider } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { UserService } from '../user/user.service';
 import { WithdrawnUserException } from '../common';
-import { CreateUserDto } from '../user/dto/create-user.dto';
+import { SignupDto } from './dto';
 import { toUserResponse } from '../user/user-response.select';
 import { JwtPayload } from './types';
 import { KakaoOAuthService, SocialOAuthUserInfo } from './providers';
@@ -28,8 +28,8 @@ export class AuthService {
     private readonly kakaoOAuthService: KakaoOAuthService,
   ) {}
 
-  async signUp(createUserDto: CreateUserDto) {
-    const user = await this.userService.create(createUserDto);
+  async signUp(signupDto: SignupDto) {
+    const user = await this.userService.create(signupDto);
 
     return {
       token: this.issueTokens({ sub: user.id }),
