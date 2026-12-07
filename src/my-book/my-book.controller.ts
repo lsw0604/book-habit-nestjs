@@ -43,7 +43,10 @@ export class MyBookController {
   @Post()
   @ApiOperation({ summary: '서재에 책 등록' })
   @ApiCreatedResponseDto(MyBookResponseDto)
-  @ApiUnauthorizedResponse()
+  @ApiErrorResponse(
+    HttpStatus.UNAUTHORIZED,
+    'access_token 쿠키가 없거나 만료됨, 또는 탈퇴한 계정',
+  )
   @ApiErrorResponse(HttpStatus.BAD_REQUEST, '유효하지 않은 ISBN')
   @ApiErrorResponse(HttpStatus.CONFLICT, '이미 서재에 등록된 책')
   create(

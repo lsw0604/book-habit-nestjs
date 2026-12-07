@@ -12,6 +12,7 @@ import {
   PaginationUtil,
   PrismaErrorUtil,
   resolveTotalPage,
+  WithdrawnUserException,
 } from '../common';
 import { CreateMyBookDto } from './dto/create-my-book.dto';
 import { UpdateMyBookDto } from './dto/update-my-book.dto';
@@ -80,9 +81,11 @@ export class MyBookService {
     const book = await this.booksService.findOrCreate(createMyBookDto.isbn);
 
     const now = new Date();
-    const data: Prisma.MyBookCreateInput = {
-      user: { connect: { id: userId } },
-      book: { connect: { id: book.id } },
+    // user를 connect로 연결하면 탈퇴한 계정일 때 P2025가 나서 "레코드 없음"과 구분이 안 된다.
+    // 스칼라 userId로 넣어 외래 키 위반(P2003)으로 받는다(아래 catch).
+    const data: Prisma.MyBookUncheckedCreateInput = {
+      userId,
+      bookId: book.id,
       status: createMyBookDto.status ?? MyBookStatus.WANT_TO_READ,
       ...(createMyBookDto.status === MyBookStatus.CURRENTLY_READING && {
         startedAt: now,
@@ -102,6 +105,9 @@ export class MyBookService {
     } catch (error) {
       if (PrismaErrorUtil.isUniqueConstraintViolation(error, 'userId')) {
         throw new ConflictException('이미 등록된 책입니다.');
+      }
+      if (PrismaErrorUtil.isForeignKeyViolation(error, 'userId')) {
+        throw new WithdrawnUserException();
       }
       throw error;
     }

@@ -3,6 +3,7 @@ import {
   BadRequestException,
   ConflictException,
   NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { MyBookStatus, Prisma } from '@prisma/client';
 import { MyBookService } from './my-book.service';
@@ -37,8 +38,8 @@ function updateCallData(mockFn: jest.Mock): Prisma.MyBookUpdateInput {
   return callData<Prisma.MyBookUpdateInput>(mockFn);
 }
 
-function createCallData(mockFn: jest.Mock): Prisma.MyBookCreateInput {
-  return callData<Prisma.MyBookCreateInput>(mockFn);
+function createCallData(mockFn: jest.Mock): Prisma.MyBookUncheckedCreateInput {
+  return callData<Prisma.MyBookUncheckedCreateInput>(mockFn);
 }
 
 function fakeMyBookDetail(overrides: Record<string, unknown> = {}) {
@@ -526,6 +527,30 @@ describe('MyBookService', () => {
       await expect(
         service.create(1, { isbn: '9788996991342' }),
       ).rejects.toThrow(ConflictException);
+    });
+
+    // connect로 연결하면 탈퇴한 계정일 때 P2025가 나서 P2003으로 잡을 수 없다.
+    it('userId·bookId를 스칼라로 넣는다(관계 connect가 아님)', async () => {
+      booksService.findOrCreate.mockResolvedValue({ id: 10 });
+      prismaService.myBook.create.mockResolvedValue(fakeMyBookDetail());
+
+      await service.create(7, { isbn: '9788996991342' });
+
+      const data = createCallData(prismaService.myBook.create);
+      expect(data.userId).toBe(7);
+      expect(data.bookId).toBe(10);
+      expect(data).not.toHaveProperty('user');
+    });
+
+    it('탈퇴한 계정의 토큰이면(userId FK 위반, P2003) 500 대신 401을 던진다', async () => {
+      booksService.findOrCreate.mockResolvedValue({ id: 10 });
+      prismaService.myBook.create.mockRejectedValue(
+        createPrismaError('P2003', { constraint: ['userId'] }),
+      );
+
+      await expect(
+        service.create(1, { isbn: '9788996991342' }),
+      ).rejects.toThrow(UnauthorizedException);
     });
   });
 

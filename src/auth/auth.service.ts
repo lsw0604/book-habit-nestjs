@@ -8,6 +8,7 @@ import { JwtService } from '@nestjs/jwt';
 import { Provider } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { UserService } from '../user/user.service';
+import { WithdrawnUserException } from '../common';
 import { CreateUserDto } from '../user/dto/create-user.dto';
 import { toUserResponse } from '../user/user-response.select';
 import { JwtPayload } from './types';
@@ -43,7 +44,7 @@ export class AuthService {
       return await this.userService.findOne(userId);
     } catch (error) {
       if (error instanceof NotFoundException) {
-        throw new UnauthorizedException('탈퇴했거나 존재하지 않는 계정입니다.');
+        throw new WithdrawnUserException();
       }
       throw error;
     }

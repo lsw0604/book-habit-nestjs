@@ -1,5 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ReadingGoalMetric } from '@prisma/client';
 import { ReadingGoalService } from './reading-goal.service';
 import { ReadingGoalResponseSelect } from './reading-goal.constants';
@@ -93,6 +97,20 @@ describe('ReadingGoalService', () => {
           targetValue: 20,
         }),
       ).rejects.toThrow(ConflictException);
+    });
+
+    it('탈퇴한 계정의 토큰이면(userId FK 위반, P2003) 500 대신 401을 던진다', async () => {
+      prismaService.readingGoal.create.mockRejectedValue(
+        createPrismaError('P2003', { constraint: ['userId'] }),
+      );
+
+      await expect(
+        service.create(1, {
+          year: 2026,
+          metric: ReadingGoalMetric.BOOK_COUNT,
+          targetValue: 20,
+        }),
+      ).rejects.toThrow(UnauthorizedException);
     });
   });
 

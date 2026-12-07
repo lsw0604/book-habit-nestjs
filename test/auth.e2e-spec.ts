@@ -200,6 +200,15 @@ describe('Auth (e2e)', () => {
       expect(res.get('Set-Cookie')).toBeUndefined();
     });
 
+    // userId FK를 가진 행을 만들면 외래 키 위반(P2003)이 나는데, 처리하지 않으면 500이었다.
+    it('남은 access_token으로 독서 목표를 만들면 500이 아니라 401이다', async () => {
+      await request(app.getHttpServer())
+        .post('/api/reading-goal')
+        .set('Cookie', [accessTokenCookie])
+        .send({ year: 2026, metric: 'BOOK_COUNT', targetValue: 3 })
+        .expect(401);
+    });
+
     it('남은 access_token으로 /auth/me를 부르면 404가 아니라 401이다', async () => {
       await request(app.getHttpServer())
         .get('/api/auth/me')
