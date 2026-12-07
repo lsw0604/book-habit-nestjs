@@ -80,6 +80,7 @@ export class MyBookController {
   @ApiParam({ name: 'isbn', description: 'ISBN-10/13 (하이픈 허용)' })
   @ApiResponseDto(MyBookResponseDto, {
     description: '해당 책이 서재에 없으면 data는 null',
+    nullable: true,
   })
   @ApiUnauthorizedResponse()
   @ApiErrorResponse(HttpStatus.BAD_REQUEST, '유효하지 않은 ISBN')

@@ -56,6 +56,7 @@ export class BookNoteController {
   @ApiParam(MY_BOOK_ID_PARAM)
   @ApiResponseDto(BookNoteResponseDto, {
     description: '노트를 아직 쓰지 않았거나 남의 서재 항목이면 data는 null',
+    nullable: true,
   })
   @ApiUnauthorizedResponse()
   findByMyBookId(

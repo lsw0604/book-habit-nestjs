@@ -58,7 +58,7 @@ npm run prisma:studio     # open Prisma Studio GUI
   - Several `userId` FKs deliberately skip `onDelete: Cascade`, because MySQL rejects "multiple cascade paths" where a cascade already arrives via `MyBook`. Read the schema comments before adding cascades.
 - **Response envelope** (`src/common/response`): `ResponseDtoInterceptor` wraps every response as `{ success, statusCode, message, data }`, and `ResponseExceptionFilter` normalizes every exception to the same shape. Set the message with `@ResponseMessage('...')`. The envelope's `statusCode` is read off `res.statusCode`, so it always equals the HTTP status.
   - **Swagger decorators for the envelope** — never `@ApiOkResponse`/`@ApiResponse` with a bare DTO, which documents the *unwrapped* body:
-    - `@ApiResponseDto(Dto, { isArray?, description?, status? })` — 200 with `data`.
+    - `@ApiResponseDto(Dto, { isArray?, description?, status?, nullable? })` — 200 with `data`. Pass `nullable: true` when the handler can return `null` (e.g. "not shelved" instead of a 404); a description alone doesn't reach generated client types.
     - `@ApiCreatedResponseDto(Dto)` — for a `POST` **without** `@HttpCode`. Nest answers 201 there, so documenting 200 is a lie.
     - `@ApiVoidResponseDto(description?)` — handler returns nothing (every `DELETE`, `logout`, `refresh`). The envelope still goes out, just with no `data` key; omitting the decorator documents an empty body instead.
     - `@ApiErrorResponse(status, description)` / `@ApiUnauthorizedResponse()` — every error shares one schema (`ResponseDto`), so these declare only *which* statuses are reachable. Describe the cause; "404" alone doesn't say whether the parent or the resource was missing.
