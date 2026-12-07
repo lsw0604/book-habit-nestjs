@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { PrismaErrorUtil } from '../common';
+import { PrismaErrorUtil, WithdrawnUserException } from '../common';
 import { CreateReadingGoalDto } from './dto/create-reading-goal.dto';
 import { UpdateReadingGoalDto } from './dto/update-reading-goal.dto';
 import {
@@ -31,6 +31,10 @@ export class ReadingGoalService {
     } catch (error) {
       if (PrismaErrorUtil.isUniqueConstraintViolation(error, 'userId')) {
         throw new ConflictException('이미 등록된 독서 목표입니다.');
+      }
+      // 탈퇴 후 남은 access token(수명 15분)으로 만들면 userId FK가 없어 P2003이 난다.
+      if (PrismaErrorUtil.isForeignKeyViolation(error, 'userId')) {
+        throw new WithdrawnUserException();
       }
       throw error;
     }

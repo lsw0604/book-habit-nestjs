@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
@@ -6,6 +6,7 @@ import type { Request } from 'express';
 import { REFRESH_TOKEN_COOKIE } from '../auth.constants';
 import { JwtPayload } from '../types';
 import { UserService } from '../../user/user.service';
+import { WithdrawnUserException } from '../../common';
 
 @Injectable()
 export class RefreshTokenStrategy extends PassportStrategy(
@@ -36,7 +37,7 @@ export class RefreshTokenStrategy extends PassportStrategy(
   // access token은 요청마다 조회하지 않는다 - 수명이 짧아(15분) 그 비용을 들일 이유가 없다.
   async validate(payload: JwtPayload): Promise<JwtPayload> {
     if (!(await this.userService.exists(payload.sub))) {
-      throw new UnauthorizedException('탈퇴했거나 존재하지 않는 계정입니다.');
+      throw new WithdrawnUserException();
     }
     return { sub: payload.sub };
   }

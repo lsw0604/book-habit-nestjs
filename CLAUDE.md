@@ -67,7 +67,7 @@ npm run prisma:studio     # open Prisma Studio GUI
   - A response field that is always present but can be `null` uses `@ApiProperty` + `nullable`, not `@ApiPropertyOptional` — the key is not optional, its value is.
 - **Shared helpers** (`src/common`):
   - `PaginationUtil` (`getSkipTake`/`getPaginationMeta`): Prisma `skip`/`take` plus `PaginationMeta`.
-  - `PrismaErrorUtil` (`isUniqueConstraintViolation`/`isRecordNotFound`): detects P2002/P2025, so services can map them to 409/404.
+  - `PrismaErrorUtil` (`isUniqueConstraintViolation`/`isRecordNotFound`/`isForeignKeyViolation`): detects P2002/P2025/P2003, so services can map them to 409/404/401.
   - `normalizeIsbn13`: the ISBN rule for all user input.
   - `formatDateOnly`: a `@db.Date` value (UTC midnight) → `'YYYY-MM-DD'`. Calendar dates such as `pubDate` go out in that form, never as a `Date`. A serialized `Date` is `...T00:00:00.000Z`, which a client in a timezone behind UTC reads as the previous day.
 - **Request logging** (`src/common/logging/logging.middleware.ts`): Express middleware, deliberately **not** an interceptor. Interceptors run only after guards, so they'd miss 401s and 429s.
@@ -88,6 +88,8 @@ npm run prisma:studio     # open Prisma Studio GUI
   - `RefreshTokenStrategy` checks `UserService.exists` and 401s a missing user, so a withdrawn account can't mint new access tokens.
   - The access-token guard does **not** hit the DB (15-minute lifetime, every request).
   - `GET /auth/me` maps a missing user to 401, not 404, so the client's shared 401 handling logs them out.
+  - Creating a row with a direct `userId` FK (`MyBook`, `ReadingGoal`) for a missing user fails with P2003. The service maps it to `WithdrawnUserException` (401), never a 500. Write `userId` as a scalar, not `user: { connect }`: `connect` reports the same case as P2025, which can't be told apart from "record not found". Only a `userId` FK maps to 401; any other FK violation stays a 500, because it is a server bug.
+  - Every "withdrawn account" 401 throws `WithdrawnUserException` (`src/common`), so the message is defined once.
   - `DELETE /user/:id` clears both cookies. It uses the same `clearAuthCookies` ([auth-cookie.util.ts](src/auth/auth-cookie.util.ts)) as logout.
 - Guards (`src/auth/guards`):
   - `AccessTokenGuard` returns 401 without a valid cookie; it's the default for logged-in endpoints.

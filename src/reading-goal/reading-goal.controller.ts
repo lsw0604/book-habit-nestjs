@@ -43,7 +43,10 @@ export class ReadingGoalController {
       'month를 생략하면 연간 목표다. [year, month, metric]이 목표의 정체성이고 수정할 수 없다 — 바꾸려면 삭제 후 재생성한다.',
   })
   @ApiCreatedResponseDto(ReadingGoalResponseDto)
-  @ApiUnauthorizedResponse()
+  @ApiErrorResponse(
+    HttpStatus.UNAUTHORIZED,
+    'access_token 쿠키가 없거나 만료됨, 또는 탈퇴한 계정',
+  )
   @ApiErrorResponse(
     HttpStatus.BAD_REQUEST,
     'year가 2000 미만, month가 1~12 밖, metric이 허용 값이 아님, 또는 targetValue가 1 미만',
