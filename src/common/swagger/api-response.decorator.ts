@@ -44,6 +44,12 @@ export const ApiResponseDto = <TModel extends Type>(
           { $ref: getSchemaPath(ResponseDto) },
           {
             properties: {
+              // ResponseDto의 공통 예시(200)를 이 응답의 실제 상태 코드로 덮는다.
+              // type을 빼면 Postman 변환기가 allOf 병합에서 object로 보고 실패한다.
+              statusCode: {
+                type: 'integer',
+                example: options?.status ?? HttpStatus.OK,
+              },
               data: dataSchema(model, options),
             },
           },

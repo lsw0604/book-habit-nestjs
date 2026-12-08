@@ -5,7 +5,9 @@ export class ResponseDto<T> {
   @ApiProperty({ description: '성공 여부', example: true })
   success: boolean;
 
-  @ApiProperty({ description: 'HTTP 상태 코드', example: 200 })
+  // 예시는 응답마다 실제 상태 코드로 채운다(common/swagger의 데코레이터).
+  // 여기에 200을 두면 allOf 병합에서 그 값이 이겨 201 응답 예시도 200이 된다.
+  @ApiProperty({ description: 'HTTP 상태 코드', type: 'integer' })
   statusCode: number;
 
   @ApiProperty({
@@ -14,7 +16,8 @@ export class ResponseDto<T> {
   })
   message: string;
 
-  @ApiProperty({ description: '응답 데이터 Payload', required: false })
+  // 문서에는 응답마다 실제 타입으로 붙인다(ApiResponseDto). 여기서 object로 선언하면
+  // 목록 응답(배열)과 타입이 충돌하고, data가 없는 응답에도 data: {}가 예시로 찍힌다.
   data?: T;
 
   constructor(options: {

@@ -65,6 +65,7 @@ npm run prisma:studio     # open Prisma Studio GUI
     - `@ApiErrorResponse(status, description)` / `@ApiUnauthorizedResponse()` — every error shares one schema (`ResponseDto`), so these declare only *which* statuses are reachable. Describe the cause; "404" alone doesn't say whether the parent or the resource was missing.
   - **`nullable: true` needs an explicit `type`.** `@ApiProperty({ nullable: true })` on a `string | null` field reflects `design:type` as `Object` and emits `{ type: "object" }`, which makes generated clients unusable. Always pass `type: String`/`type: Number`/`type: Date` (see [book-image.api-property.ts](src/books/dto/book-image.api-property.ts)).
   - A response field that is always present but can be `null` uses `@ApiProperty` + `nullable`, not `@ApiPropertyOptional` — the key is not optional, its value is.
+  - Error responses use `ErrorResponseDto` (`success: false`, no `data`), and every response carries an example with its own status code. The shared `ResponseDto` schema has no `statusCode` example and no `data`, because `allOf` merging lets those win over the per-response values (Postman's importer then shows 201s as 200 and errors as successes).
 - **Shared helpers** (`src/common`):
   - `PaginationUtil` (`getSkipTake`/`getPaginationMeta`): Prisma `skip`/`take` plus `PaginationMeta`.
   - `PrismaErrorUtil` (`isUniqueConstraintViolation`/`isRecordNotFound`/`isForeignKeyViolation`): detects P2002/P2025/P2003, so services can map them to 409/404/401.

@@ -12,6 +12,15 @@ export const ApiVoidResponseDto = (description = '성공 (응답 data 없음)') 
     ApiResponse({
       status: HttpStatus.OK,
       description,
-      schema: { $ref: getSchemaPath(ResponseDto) },
+      schema: {
+        allOf: [
+          { $ref: getSchemaPath(ResponseDto) },
+          {
+            properties: {
+              statusCode: { type: 'integer', example: HttpStatus.OK },
+            },
+          },
+        ],
+      },
     }),
   );
