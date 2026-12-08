@@ -50,7 +50,24 @@ export function buildSwaggerDocument(app: INestApplication) {
     )
     .build();
 
-  return SwaggerModule.createDocument(app, config);
+  return markNumbersAsInteger(SwaggerModule.createDocument(app, config));
+}
+
+// TypeScript의 number는 Swagger에 `type: number`(실수)로 나가서, Postman 같은 도구가
+// id·쪽수 예시를 2465.27처럼 만들고 생성된 클라이언트도 정수인지 알 수 없다.
+// 이 API의 숫자는 전부 정수이므로 format 없는 number를 integer로 바꾼다.
+// 실수 필드가 생기면 `@ApiProperty({ type: Number, format: 'double' })`로 적어 제외한다.
+function markNumbersAsInteger<T>(node: T): T {
+  if (Array.isArray(node)) {
+    node.forEach(markNumbersAsInteger);
+  } else if (node && typeof node === 'object') {
+    const schema = node as Record<string, unknown>;
+    if (schema.type === 'number' && schema.format === undefined) {
+      schema.type = 'integer';
+    }
+    Object.values(schema).forEach(markNumbersAsInteger);
+  }
+  return node;
 }
 
 export function setUpSwagger(app: INestApplication) {
