@@ -184,7 +184,12 @@ Every resource is scoped to its owner. *How* depends on whether the model has a 
 ### Testing
 
 - Unit tests are `src/**/*.spec.ts`. Every domain service has one; `PrismaService` is the only exception.
-- E2E tests are `test/*.e2e-spec.ts` ([test/jest-e2e.json](test/jest-e2e.json)). They boot the real `AppModule` with `main.ts`'s pipe, cookie and prefix setup against the local MySQL, so migrations must be current.
+- E2E tests are `test/*.e2e-spec.ts` ([test/jest-e2e.json](test/jest-e2e.json)). They boot the real `AppModule` with `main.ts`'s pipe, cookie and prefix setup (`createE2eApp` in [test/support/e2e-app.ts](test/support/e2e-app.ts), with `signup` for a session cookie).
+  - They run against a **separate database**: the dev DB name plus `_test` (`book_habit_nest_test`), or `TEST_DATABASE_URL` if set. `setup-env.ts` points `DATABASE_URL` there before `AppModule` loads; the dev server and dev data are never touched.
+  - `global-setup.ts` runs once per `npm run test:e2e`: `prisma migrate deploy` (creating the DB if needed), then **truncates every table**. So tests need no cleanup, but must not depend on rows from another spec file (files run in parallel).
+  - [test-database.ts](test/support/test-database.ts) refuses a `TEST_DATABASE_URL` whose name doesn't end in `_test`, because the setup wipes it.
+  - Signup is throttled to 5/min per app instance (`AUTH_THROTTLE`), so keep each spec file at 5 signups or fewer.
+  - Shelving goes through Kakao, so specs create `Book`/`MyBook` rows with Prisma directly.
 - Controllers, guards, pipes and interceptors have **no unit tests by design**; they belong in e2e. [test/auth.e2e-spec.ts](test/auth.e2e-spec.ts) exercises the auth guards over real cookies.
 - Shared test helpers live in `src/common/testing/test-helpers.ts` (`createPrismaError`, `firstCallArg`, `callWhere`, `callData`, `fakeAxiosResponse`). They are test-only: not exported from `src/common/index.ts` and excluded from the build. Import them instead of redefining them.
 - **Mocked Prisma does not evaluate `where`.** A test that asserts only `data` still passes after the `userId`/relation filter is deleted. Whenever a query carries an authorization condition, assert it with `callWhere(...)`.

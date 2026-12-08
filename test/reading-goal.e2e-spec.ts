@@ -1,10 +1,8 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication, ValidationPipe } from '@nestjs/common';
-import cookieParser from 'cookie-parser';
+import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import type { App } from 'supertest/types';
-import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { createE2eApp } from './support/e2e-app';
 
 interface GoalBody {
   id: number;
@@ -24,23 +22,7 @@ describe('ReadingGoal (e2e)', () => {
   const yearly = { year: 2026, metric: 'BOOK_COUNT', targetValue: 12 };
 
   beforeAll(async () => {
-    const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
-
-    app = moduleFixture.createNestApplication();
-    app.use(cookieParser());
-    app.useGlobalPipes(
-      new ValidationPipe({
-        whitelist: true,
-        transform: true,
-        forbidNonWhitelisted: true,
-      }),
-    );
-    app.setGlobalPrefix('api');
-    await app.init();
-
-    prisma = moduleFixture.get(PrismaService);
+    ({ app, prisma } = await createE2eApp());
 
     const res = await request(app.getHttpServer())
       .post('/api/auth/signup')
