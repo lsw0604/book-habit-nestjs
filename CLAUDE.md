@@ -110,6 +110,27 @@ Every resource is scoped to its owner. *How* depends on whether the model has a 
 - **No `User` relation reaches a response without an explicit `select`.** `User` holds `password`/`email`/`birthday`/`gender`, so a bare `include: { user: true }` leaks the password hash.
 - **Responses pick fields; they never `omit`.** `omit: { password: true }` ships every column added later (that is how `providerId` leaked). `User` responses go through `UserResponseSelect` (queries) or `toUserResponse` (rows that carry `password` for login checks), both in [user-response.select.ts](src/user/user-response.select.ts). Other models likewise use a `select` constant that matches their response DTO, never internal FKs such as `userId`/`bookId`.
 
+### Adding a feature module
+
+Each step points to the rule that explains it; read that section, not only this list.
+
+1. **Schema.** Change [prisma/schema.prisma](prisma/schema.prisma), then `npm run prisma:migrate`. Choose a direct `userId` or ownership through `MyBook` (see the ownership pattern above), and check the schema comments before adding a cascade. A nullable column inside a unique key doesn't stop duplicates (see `reading-goal`).
+2. **Files.** `src/<name>/`: `<name>.module.ts`, controller, service, `dto/`, and a `select` constant for responses in `<name>.constants.ts`. Register the module in `AppModule`.
+3. **Service.**
+   - Scope every query to the owner. Children of `MyBook` call `MyBookService.assertOwnership`.
+   - Return fields through the `select` constant, typed `satisfies Prisma.<Model>Select & Record<keyof ResponseDto, true>`. No `omit`, and no internal FKs.
+   - Map Prisma errors with `PrismaErrorUtil`: P2002 → 409, P2025 → 404, a `userId` P2003 → `WithdrawnUserException`.
+   - Use the shared rules instead of re-inlining them: `assertWithinTotalPage(page, resolveTotalPage(myBook))` for pages, `formatDateOnly` for calendar dates, `normalizeIsbn13` for ISBN input.
+4. **Controller.**
+   - Add `AccessTokenGuard` + `@ApiAccessCookieAuth()`, per method if some routes are public.
+   - Set the message with `@ResponseMessage`.
+   - Document responses with the envelope decorators: `@ApiResponseDto`, `@ApiCreatedResponseDto`, `@ApiVoidResponseDto`, `@ApiIdParam`, `@ApiErrorResponse` with the cause.
+5. **DTOs.** Give `nullable` fields an explicit `type`. A fractional number needs `format: 'double'`, because every other number is documented as an integer.
+6. **Tests.**
+   - A service spec that asserts authorization conditions with `callWhere`.
+   - An e2e spec (`test/support`) for whatever depends on real queries, constraints or transactions.
+7. **Contract.** Check `/api-json`. If the change breaks a response the client already uses, say so in the merge commit body. The client is updated separately.
+
 ### Domain modules
 
 - **`user`**: "my account" only. There is no `POST /user` (that's `POST /auth/signup`, which also issues the session cookies) and no list endpoint — nothing in the product shows other people's email/birthday/gender, and a guard alone wouldn't fix that. `GET`/`PATCH`/`DELETE /user/:id` sit behind `AccessTokenGuard` and `assertSelf` (403 on someone else's id). The identity check lives in the controller, not the service: `User`'s owner is itself, so there's no relation to filter on and `UserService` keeps its single-`id` signature.
