@@ -1,10 +1,8 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication, ValidationPipe } from '@nestjs/common';
-import cookieParser from 'cookie-parser';
+import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import type { App } from 'supertest/types';
-import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { createE2eApp, signup } from './support/e2e-app';
 
 interface QuoteBody {
   id: number;
@@ -40,20 +38,6 @@ describe('Quote (e2e)', () => {
   let readingLogId: number;
   let otherReadingLogId: number;
 
-  async function signup(
-    email: string,
-  ): Promise<{ cookie: string; userId: number }> {
-    const res = await request(app.getHttpServer())
-      .post('/api/auth/signup')
-      .send({ email, password: 'password1234', name: 'e2e 인용' })
-      .expect(201);
-    const setCookie = res.get('Set-Cookie') as unknown as string[];
-    const access = setCookie.find((c) => c.startsWith('access_token='));
-    if (!access) throw new Error('access_token 쿠키가 없습니다.');
-    const user = await prisma.user.findUniqueOrThrow({ where: { email } });
-    return { cookie: access.split(';')[0], userId: user.id };
-  }
-
   async function createReadingLog(cookie: string, forMyBookId: number) {
     const res = await request(app.getHttpServer())
       .post('/api/reading-log')
@@ -71,26 +55,10 @@ describe('Quote (e2e)', () => {
   }
 
   beforeAll(async () => {
-    const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
+    ({ app, prisma } = await createE2eApp());
 
-    app = moduleFixture.createNestApplication();
-    app.use(cookieParser());
-    app.useGlobalPipes(
-      new ValidationPipe({
-        whitelist: true,
-        transform: true,
-        forbidNonWhitelisted: true,
-      }),
-    );
-    app.setGlobalPrefix('api');
-    await app.init();
-
-    prisma = moduleFixture.get(PrismaService);
-
-    const a = await signup(emails[0]);
-    const b = await signup(emails[1]);
+    const a = await signup(app, prisma, emails[0]);
+    const b = await signup(app, prisma, emails[1]);
     cookieA = a.cookie;
     cookieB = b.cookie;
 
