@@ -3,6 +3,8 @@ import { BookNoteTemplate } from '@prisma/client';
 import {
   BOOK_NOTE_SECTION_KEY_ENUM_NAME,
   BOOK_NOTE_SECTION_KEYS,
+  BUILT_IN_BOOK_NOTE_TEMPLATES,
+  type BuiltInBookNoteTemplate,
 } from '../book-note.templates';
 
 export class BookNoteSectionResponseDto {
@@ -93,8 +95,11 @@ export class BookNoteTemplateSectionDto {
 }
 
 export class BookNoteTemplateResponseDto {
-  @ApiProperty({ description: '템플릿 key', enum: BookNoteTemplate })
-  template: BookNoteTemplate;
+  @ApiProperty({
+    description: '템플릿 key',
+    enum: BUILT_IN_BOOK_NOTE_TEMPLATES,
+  })
+  template: BuiltInBookNoteTemplate;
 
   @ApiProperty({ description: '템플릿 이름', example: '본깨적' })
   name: string;

@@ -1,10 +1,9 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { BookNoteTemplate } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
-  IsEnum,
+  IsIn,
   IsString,
   MaxLength,
   ValidateNested,
@@ -12,6 +11,8 @@ import {
 import {
   BOOK_NOTE_SECTION_KEY_ENUM_NAME,
   BOOK_NOTE_SECTION_KEYS,
+  BUILT_IN_BOOK_NOTE_TEMPLATES,
+  type BuiltInBookNoteTemplate,
 } from '../book-note.templates';
 
 export class BookNoteSectionInputDto {
@@ -37,9 +38,12 @@ export class BookNoteSectionInputDto {
 }
 
 export class UpsertBookNoteDto {
-  @ApiProperty({ description: '기록법 템플릿', enum: BookNoteTemplate })
-  @IsEnum(BookNoteTemplate, { message: '유효한 템플릿이 아닙니다.' })
-  template: BookNoteTemplate;
+  @ApiProperty({
+    description: '기록법 템플릿',
+    enum: BUILT_IN_BOOK_NOTE_TEMPLATES,
+  })
+  @IsIn(BUILT_IN_BOOK_NOTE_TEMPLATES, { message: '유효한 템플릿이 아닙니다.' })
+  template: BuiltInBookNoteTemplate;
 
   @ApiProperty({
     description:

@@ -1,13 +1,14 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import type {
-  BookNote,
-  BookNoteSection,
-  BookNoteTemplate,
-} from '@prisma/client';
+import {
+  Injectable,
+  InternalServerErrorException,
+  NotFoundException,
+} from '@nestjs/common';
+import type { BookNote, BookNoteSection } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { MyBookService } from '../my-book/my-book.service';
 import {
   BOOK_NOTE_TEMPLATES,
+  BUILT_IN_BOOK_NOTE_TEMPLATES,
   builtInSectionDefinitions,
   type BookNoteTemplateDef,
 } from './book-note.templates';
@@ -36,19 +37,16 @@ export class BookNoteService {
   ) {}
 
   findTemplates(): BookNoteTemplateResponseDto[] {
-    // 객체 키 순서(= BOOK_NOTE_TEMPLATES 선언 순서)가 화면의 템플릿 카드 순서다.
-    return (Object.keys(BOOK_NOTE_TEMPLATES) as BookNoteTemplate[]).map(
-      (template) => {
-        const def: BookNoteTemplateDef = BOOK_NOTE_TEMPLATES[template];
-        return {
-          template,
-          name: def.name,
-          description: def.description,
-          recommended: def.recommended,
-          sections: def.sections.map((section) => ({ ...section })),
-        };
-      },
-    );
+    return BUILT_IN_BOOK_NOTE_TEMPLATES.map((template) => {
+      const def: BookNoteTemplateDef = BOOK_NOTE_TEMPLATES[template];
+      return {
+        template,
+        name: def.name,
+        description: def.description,
+        recommended: def.recommended,
+        sections: def.sections.map((section) => ({ ...section })),
+      };
+    });
   }
 
   /** 노트가 없거나 남의 서재 항목이면 null (404가 아니다 - by-my-book 관례). */
@@ -138,6 +136,12 @@ export class BookNoteService {
   private toResponse(
     note: BookNote & { sections: BookNoteSection[] },
   ): BookNoteResponseDto {
+    if (note.template === 'CUSTOM') {
+      throw new InternalServerErrorException(
+        '사용자 템플릿 노트는 아직 지원하지 않습니다.',
+      );
+    }
+
     return {
       myBookId: note.myBookId,
       template: note.template,
