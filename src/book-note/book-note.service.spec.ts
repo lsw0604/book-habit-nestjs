@@ -3,6 +3,7 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { BookNoteService } from './book-note.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { MyBookService } from '../my-book/my-book.service';
+import { builtInSectionDefinitions } from './book-note.templates';
 import { callWhere } from '../common/testing/test-helpers';
 
 const CREATED_AT = new Date('2026-10-20T00:00:00.000Z');
@@ -17,6 +18,17 @@ function fakeNote(overrides: Record<string, unknown> = {}) {
     updatedAt: CREATED_AT,
     ...overrides,
   };
+}
+
+/** 기본 템플릿의 모든 섹션을 빈 내용으로 펼친 응답. */
+function emptySections(
+  template: Parameters<typeof builtInSectionDefinitions>[0],
+) {
+  return builtInSectionDefinitions(template).map((definition) => ({
+    ...definition,
+    content: '',
+    updatedAt: null,
+  }));
 }
 
 describe('BookNoteService', () => {
@@ -125,10 +137,11 @@ describe('BookNoteService', () => {
 
       const result = await service.findByMyBookId(7, 1);
 
+      const [seen, realized, apply] = emptySections('BON_KKAE_JEOK');
       expect(result?.sections).toEqual([
-        { key: 'seen', label: '본 것', content: '', updatedAt: null },
-        { key: 'realized', label: '깨달은 것', content: '', updatedAt: null },
-        { key: 'apply', label: '적용할 것', content: '매일 10쪽', updatedAt },
+        seen,
+        realized,
+        { ...apply, content: '매일 10쪽', updatedAt },
       ]);
     });
   });
@@ -251,15 +264,7 @@ describe('BookNoteService', () => {
       expect(result).toEqual({
         myBookId: 1,
         template: 'ONE_SENTENCE',
-        sections: [
-          { key: 'summary', label: '한 문장', content: '', updatedAt: null },
-          {
-            key: 'reason',
-            label: '그렇게 생각한 이유',
-            content: '',
-            updatedAt: null,
-          },
-        ],
+        sections: emptySections('ONE_SENTENCE'),
         createdAt: CREATED_AT,
         updatedAt: CREATED_AT,
       });

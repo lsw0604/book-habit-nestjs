@@ -17,6 +17,24 @@ export class BookNoteSectionResponseDto {
   @ApiProperty({ description: '섹션 이름', example: '본 것' })
   label: string;
 
+  @ApiProperty({
+    description: '입력란 위에 보여줄 안내 질문',
+    example: '책에서 중요하게 본 내용은 무엇인가요?',
+  })
+  prompt: string;
+
+  @ApiProperty({ description: '입력란 placeholder' })
+  placeholder: string;
+
+  @ApiProperty({ description: '최대 글자 수', example: 1000 })
+  maxLength: number;
+
+  @ApiProperty({
+    description: '템플릿에서 뺀 섹션인지. 기본 템플릿은 항상 false',
+    example: false,
+  })
+  removed: boolean;
+
   @ApiProperty({ description: '섹션 내용. 아직 쓰지 않았으면 빈 문자열' })
   content: string;
 

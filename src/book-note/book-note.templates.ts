@@ -10,6 +10,12 @@ export interface BookNoteSectionDef {
   maxLength: number;
 }
 
+/** 노트 화면과 검증에 쓰는 섹션 정의. 템플릿이 코드에 있든 DB에 있든 이 모양으로 다룬다. */
+export interface BookNoteSectionDefinition extends BookNoteSectionDef {
+  /** 템플릿에서 뺀 섹션인지. 기본 템플릿은 항상 false. */
+  removed: boolean;
+}
+
 export interface BookNoteTemplateDef {
   name: string;
   description: string;
@@ -152,6 +158,15 @@ export const BOOK_NOTE_TEMPLATES = {
     ],
   },
 } as const satisfies Record<BookNoteTemplate, BookNoteTemplateDef>;
+
+export function builtInSectionDefinitions(
+  template: BookNoteTemplate,
+): BookNoteSectionDefinition[] {
+  // 템플릿마다 섹션 튜플 타입이 달라 그대로 map하면 유니온이 풀리지 않는다. 공통 타입으로 넓힌다.
+  const sections: readonly BookNoteSectionDef[] =
+    BOOK_NOTE_TEMPLATES[template].sections;
+  return sections.map((section) => ({ ...section, removed: false }));
+}
 
 /**
  * 모든 템플릿의 섹션 key(선언 순서, 중복 제거). 클라이언트 생성 타입이 string 대신 key 유니온이

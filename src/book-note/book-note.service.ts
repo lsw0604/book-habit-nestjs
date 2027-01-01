@@ -8,6 +8,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { MyBookService } from '../my-book/my-book.service';
 import {
   BOOK_NOTE_TEMPLATES,
+  builtInSectionDefinitions,
   type BookNoteTemplateDef,
 } from './book-note.templates';
 import {
@@ -75,7 +76,11 @@ export class BookNoteService {
   ): Promise<BookNoteResponseDto> {
     await this.myBookService.assertOwnership(userId, myBookId);
     // 트랜잭션 전에 검증해 400이 DB 작업 없이 나가게 한다.
-    const { filled, emptyKeys } = partitionBookNoteSections(template, sections);
+    const { filled, emptyKeys } = partitionBookNoteSections(
+      builtInSectionDefinitions(template),
+      new Set(),
+      sections,
+    );
 
     return this.prismaService.$transaction(async (tx) => {
       const previous = await tx.bookNote.findUnique({
@@ -136,7 +141,10 @@ export class BookNoteService {
     return {
       myBookId: note.myBookId,
       template: note.template,
-      sections: toBookNoteSections(note.template, note.sections),
+      sections: toBookNoteSections(
+        builtInSectionDefinitions(note.template),
+        note.sections,
+      ),
       createdAt: note.createdAt,
       updatedAt: note.updatedAt,
     };
