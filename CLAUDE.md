@@ -54,7 +54,7 @@ npm run prisma:studio     # open Prisma Studio GUI
   - `PrismaService` logs SQL (`query`) outside production, so N+1s show up at runtime.
   - `PrismaModule` is `@Global()`, so services can inject `PrismaService` without importing it.
   - Prisma is **pinned exactly** to `6.12.0` (no caret). 6.13+ pulls a vulnerable `deepmerge-ts` via `@prisma/config`, so bump it deliberately.
-  - Core domain: `Book` (keyed by unique `isbn`), `User`, `MyBook` (unique `[userId, bookId]`), `ReadingLog`, `Quote` (on `MyBook`, optionally linked to a `ReadingLog`), `Tag`/`MyBookTag`, `ReadingGoal`, `BookNote` + `BookNoteSection`.
+  - Core domain: `Book` (keyed by unique `isbn`), `User`, `MyBook` (unique `[userId, bookId]`), `ReadingLog`, `Quote` (on `MyBook`, optionally linked to a `ReadingLog`), `Tag`/`MyBookTag`, `ReadingGoal`, `BookNote` + `BookNoteSection`, `CustomBookNoteTemplate` + `CustomBookNoteTemplateSection`.
   - Several `userId` FKs deliberately skip `onDelete: Cascade`, because MySQL rejects "multiple cascade paths" where a cascade already arrives via `MyBook`. Read the schema comments before adding cascades.
 - **Response envelope** (`src/common/response`): `ResponseDtoInterceptor` wraps every response as `{ success, statusCode, message, data }`, and `ResponseExceptionFilter` normalizes every exception to the same shape. Set the message with `@ResponseMessage('...')`. The envelope's `statusCode` is read off `res.statusCode`, so it always equals the HTTP status.
   - **Swagger decorators for the envelope** (`src/common/swagger`, documentation only; nothing there changes a response) — never `@ApiOkResponse`/`@ApiResponse` with a bare DTO, which documents the *unwrapped* body:
@@ -90,7 +90,7 @@ npm run prisma:studio     # open Prisma Studio GUI
   - `RefreshTokenStrategy` checks `UserService.exists` and 401s a missing user, so a withdrawn account can't mint new access tokens.
   - The access-token guard does **not** hit the DB (15-minute lifetime, every request).
   - `GET /auth/me` maps a missing user to 401, not 404, so the client's shared 401 handling logs them out.
-  - Creating a row with a direct `userId` FK (`MyBook`, `ReadingGoal`) for a missing user fails with P2003. The service maps it to `WithdrawnUserException` (401), never a 500. Write `userId` as a scalar, not `user: { connect }`: `connect` reports the same case as P2025, which can't be told apart from "record not found". Only a `userId` FK maps to 401; any other FK violation stays a 500, because it is a server bug.
+  - Creating a row with a direct `userId` FK (`MyBook`, `ReadingGoal`, `CustomBookNoteTemplate`) for a missing user fails with P2003. The service maps it to `WithdrawnUserException` (401), never a 500. Write `userId` as a scalar, not `user: { connect }`: `connect` reports the same case as P2025, which can't be told apart from "record not found". Only a `userId` FK maps to 401; any other FK violation stays a 500, because it is a server bug.
   - Every "withdrawn account" 401 throws `WithdrawnUserException` (`src/common`), so the message is defined once.
   - `DELETE /user/:id` clears both cookies. It uses the same `clearAuthCookies` ([auth-cookie.util.ts](src/auth/auth-cookie.util.ts)) as logout.
 - Guards (`src/auth/guards`):
@@ -103,7 +103,7 @@ npm run prisma:studio     # open Prisma Studio GUI
 
 Every resource is scoped to its owner. *How* depends on whether the model has a direct `userId` column:
 
-- **Direct `userId`** (`MyBook`, `ReadingGoal`): one atomic query, `update/delete({ where: { id, userId } })`. Prisma accepts extra scalar filters beside the unique key.
+- **Direct `userId`** (`MyBook`, `ReadingGoal`, `CustomBookNoteTemplate`): one atomic query, `update/delete({ where: { id, userId } })`. Prisma accepts extra scalar filters beside the unique key.
   - `MyBookService.assertOwnership(userId, myBookId)` is the single source of truth for `MyBook` ownership. `ReadingLogService`, `MyBookTagService` and `BookNoteService` call it instead of re-implementing `findFirst({ id, userId })`.
 - **Ownership only through a relation** (`ReadingLog`, `MyBookTag`, `BookNote`/`BookNoteSection`): `update()`/`delete()` can't filter through a relation, so these services **assert, then mutate**. First `findFirst({ where: { id, myBook: { userId } } })`, throwing 404 on a miss, then a plain `update/delete({ where: { id } })`. A `deleteMany` with the relation filter that 404s on `count === 0` is the one-query alternative (`BookNoteService.remove`).
 - **Never filter with a possibly-`undefined` `userId`.** Prisma silently drops `undefined` filter keys, so `{ myBook: { userId: undefined } }` matches every row. Guarded endpoints always have a `userId`; any future anonymous read must omit the owner branch, not pass `undefined`.
@@ -125,7 +125,7 @@ Each step points to the rule that explains it; read that section, not only this 
    - Add `AccessTokenGuard` + `@ApiAccessCookieAuth()`, per method if some routes are public.
    - Set the message with `@ResponseMessage`.
    - Document responses with the envelope decorators: `@ApiResponseDto`, `@ApiCreatedResponseDto`, `@ApiVoidResponseDto`, `@ApiIdParam`, `@ApiErrorResponse` with the cause.
-5. **DTOs.** Give `nullable` fields an explicit `type`. A fractional number needs `format: 'double'`, because every other number is documented as an integer.
+5. **DTOs.** Check the length of free text bound for a `VARCHAR` with a `u`-flag regex (`TrimmedText` in [save-custom-book-note-template.dto.ts](src/book-note/dto/save-custom-book-note-template.dto.ts)), not `@MaxLength`: that one skips emoji variation selectors, so 30 × `❤️` passes `@MaxLength(30)` but is 60 characters to MySQL, a 500. Give `nullable` fields an explicit `type`. A fractional number needs `format: 'double'`, because every other number is documented as an integer.
 6. **Tests.**
    - A service spec that asserts authorization conditions with `callWhere`.
    - An e2e spec (`test/support`) for whatever depends on real queries, constraints or transactions.
@@ -169,8 +169,14 @@ Each step points to the rule that explains it; read that section, not only this 
   - Any future nullable column in a unique key has the same trap.
   - It has a direct `userId`, so updates and deletes are one-step.
   - `year`/`month`/`metric` are immutable identity (not in `UpdateReadingGoalDto`). Changing them means delete + recreate.
-- **`book-note`**: a private, book-level note per `MyBook` (unique `myBookId`), written against a reading-method template (`BookNoteTemplate`: 한 문장 정리, 본깨적, KWL, 3-2-1, 자유). It's **private only**: no `isPublic`, no feed, no likes (the app is personal-first).
-  - `BOOK_NOTE_TEMPLATES` (`book-note.templates.ts`) is the single source for section keys, labels, prompts and `maxLength`. It `satisfies Record<BookNoteTemplate, …>`, so a new enum value without a definition fails `tsc`. `GET /book-note/templates` serves it, and the client must not hardcode the copy. **Never rename or remove a section `key`** that has saved rows; responses drop keys the template doesn't define.
+- **`book-note`**: a private, book-level note per `MyBook` (unique `myBookId`), written against a reading-method template (`BookNoteTemplate`: 한 문장 정리, 본깨적, KWL, 3-2-1, 자유, or the user's own, `CUSTOM`). It's **private only**: no `isPublic`, no feed, no likes (the app is personal-first).
+  - `BOOK_NOTE_TEMPLATES` (`book-note.templates.ts`) is the single source for the **built-in** templates' section keys, labels, prompts and `maxLength`. It `satisfies Record<BuiltInBookNoteTemplate, …>` (every enum value but `CUSTOM`), so a new enum value without a definition fails `tsc`. `GET /book-note/templates` serves it, and the client must not hardcode the copy. **Never rename or remove a section `key`** that has saved rows; responses drop keys the template doesn't define.
+  - **User templates** (`CustomBookNoteTemplate`, `/book-note/custom-templates`, private to their owner) live in the DB. Both sources become `BookNoteSectionDefinition[]` (`builtInSectionDefinitions`, `customSectionDefinitions`), and the section utils only see that, never where it came from.
+    - Editing a template changes the notes already written with it. Section `key`s are server-generated, never derived from the label, so a rename keeps the text attached.
+    - **Template and section rows are never deleted**, only marked (`deletedAt`, `removedAt`), because existing notes read their labels and prompts from them. A removed section shows (`removed: true`) and is editable only in notes that have content for it. A deleted template still works for notes already using it and is a 404 for any other.
+    - `BookNote.customTemplateId` must stay `onDelete: SetNull`. With `Restrict`, MySQL deletes the template before the note on account withdrawal and the whole delete fails ([test/custom-book-note-template.e2e-spec.ts](test/custom-book-note-template.e2e-spec.ts) covers it).
+    - `template === 'CUSTOM'` if and only if `customTemplateId` is set. MySQL rejects a `CHECK` on a `SetNull` column, so `BookNoteService.resolveTemplate` enforces it. "Did the template change?" compares **both** fields, or switching between two user templates would keep the old sections.
+    - Note responses carry each section's `prompt`/`maxLength` and `customTemplate`, because a deleted template is in no list the client could look it up in.
   - Sections are **rows** (`BookNoteSection`, unique `[bookNoteId, key]`), not JSON, so per-section `updatedAt` survives (KWL's before/after timing) and a future "all my 적용할 것" view is a plain query. An empty section has **no row**; `toBookNoteSections` expands every template section in order, with `''`/`null` for missing ones, so responses always carry the full template.
   - Routes are keyed by `myBookId` (`/book-note/by-my-book/:myBookId`; the note is the only child of its `MyBook`). `GET` returns `null` for "not written" and "not mine" alike. `PUT` upserts in one `$transaction`: it updates only the sections sent (partial save), deletes rows for whitespace-only sections, and wipes all rows when the template changes. Validation (`partitionBookNoteSections`) runs before the transaction, so a 400 never touches the DB.
   - Ownership is relation-only (`MyBook`): reads and deletes filter `myBook: { userId }`, and `PUT` calls `MyBookService.assertOwnership` first. There is no `userId` FK, for the usual multiple-cascade-path reason.
