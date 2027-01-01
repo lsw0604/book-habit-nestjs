@@ -1,26 +1,29 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { BookNoteTemplate } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
   IsEnum,
+  IsInt,
+  IsOptional,
   IsString,
   MaxLength,
+  Min,
   ValidateNested,
 } from 'class-validator';
-import {
-  BOOK_NOTE_SECTION_KEY_ENUM_NAME,
-  BOOK_NOTE_SECTION_KEYS,
-} from '../book-note.templates';
+
+/**
+ * 요청 크기 제한일 뿐이고, 어떤 섹션을 받을지는 key로 검증한다. 템플릿의 섹션은 10개까지지만
+ * 템플릿에서 뺀 섹션도 내용이 있으면 함께 보낼 수 있어 넉넉하게 둔다.
+ */
+const MAX_SECTIONS_PER_REQUEST = 50;
 
 export class BookNoteSectionInputDto {
-  // 검증은 enum이 아니라 partitionBookNoteSections가 template 기준으로 한다.
+  // 내 템플릿의 key는 미리 정해져 있지 않다. 검증은 partitionBookNoteSections가 템플릿 기준으로 한다.
   @ApiProperty({
     description:
-      '섹션 key. 고른 템플릿에 속한 key만 받는다(GET /book-note/templates 참고)',
-    enum: BOOK_NOTE_SECTION_KEYS,
-    enumName: BOOK_NOTE_SECTION_KEY_ENUM_NAME,
+      '섹션 key. 고른 템플릿에 속한 key만 받는다(GET /book-note/templates, GET /book-note/custom-templates 참고). 템플릿에서 뺀 섹션에는 이 노트에 내용이 있을 때만 쓸 수 있고, 비우는 것은 언제나 된다.',
     example: 'seen',
   })
   @IsString()
@@ -37,9 +40,23 @@ export class BookNoteSectionInputDto {
 }
 
 export class UpsertBookNoteDto {
-  @ApiProperty({ description: '기록법 템플릿', enum: BookNoteTemplate })
+  @ApiProperty({
+    description:
+      '기록법 템플릿. 내 템플릿은 CUSTOM이고 customTemplateId를 함께 보낸다.',
+    enum: BookNoteTemplate,
+  })
   @IsEnum(BookNoteTemplate, { message: '유효한 템플릿이 아닙니다.' })
   template: BookNoteTemplate;
+
+  @ApiPropertyOptional({
+    description:
+      '내 템플릿 ID. template이 CUSTOM이면 필수이고, 아니면 보낼 수 없다.',
+    example: 12,
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  customTemplateId?: number;
 
   @ApiProperty({
     description:
@@ -47,7 +64,7 @@ export class UpsertBookNoteDto {
     type: [BookNoteSectionInputDto],
   })
   @IsArray()
-  @ArrayMaxSize(10)
+  @ArrayMaxSize(MAX_SECTIONS_PER_REQUEST)
   @ValidateNested({ each: true })
   @Type(() => BookNoteSectionInputDto)
   sections: BookNoteSectionInputDto[];

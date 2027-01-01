@@ -1,5 +1,8 @@
 import type { BookNoteTemplate } from '@prisma/client';
 
+/** 정의가 코드에 있는 템플릿. CUSTOM의 정의는 DB(CustomBookNoteTemplate)에 있다. */
+export type BuiltInBookNoteTemplate = Exclude<BookNoteTemplate, 'CUSTOM'>;
+
 export interface BookNoteSectionDef {
   /** DB의 BookNoteSection.key. 템플릿 안에서 유일해야 한다(VarChar(30)). */
   key: string;
@@ -8,6 +11,12 @@ export interface BookNoteSectionDef {
   prompt: string;
   placeholder: string;
   maxLength: number;
+}
+
+/** 노트 화면과 검증에 쓰는 섹션 정의. 템플릿이 코드에 있든 DB에 있든 이 모양으로 다룬다. */
+export interface BookNoteSectionDefinition extends BookNoteSectionDef {
+  /** 템플릿에서 뺀 섹션인지. 기본 템플릿은 항상 false. */
+  removed: boolean;
 }
 
 export interface BookNoteTemplateDef {
@@ -24,7 +33,7 @@ const MAX_LENGTH = 1000;
  * 독서 노트 기록법 템플릿. 섹션 키 검증과 클라이언트 표시(GET /book-note/templates)의
  * 단일 출처다 - 클라이언트는 문구를 하드코딩하지 않는다.
  *
- * enum(BookNoteTemplate)에 값을 추가하고 여기에 정의를 빠뜨리면 tsc가 실패한다.
+ * enum(BookNoteTemplate)에 CUSTOM 말고 다른 값을 추가하고 여기에 정의를 빠뜨리면 tsc가 실패한다.
  * 이미 저장된 노트가 있는 템플릿의 섹션 key를 바꾸거나 지우면 그 행은 응답에서 사라진다
  * (toBookNoteSections가 템플릿에 없는 key를 버린다). key는 바꾸지 말고 추가만 한다.
  */
@@ -151,10 +160,24 @@ export const BOOK_NOTE_TEMPLATES = {
       },
     ],
   },
-} as const satisfies Record<BookNoteTemplate, BookNoteTemplateDef>;
+} as const satisfies Record<BuiltInBookNoteTemplate, BookNoteTemplateDef>;
+
+/** 기본 템플릿 이름. 선언 순서가 화면의 템플릿 카드 순서다. */
+export const BUILT_IN_BOOK_NOTE_TEMPLATES = Object.keys(
+  BOOK_NOTE_TEMPLATES,
+) as BuiltInBookNoteTemplate[];
+
+export function builtInSectionDefinitions(
+  template: BuiltInBookNoteTemplate,
+): BookNoteSectionDefinition[] {
+  // 템플릿마다 섹션 튜플 타입이 달라 그대로 map하면 유니온이 풀리지 않는다. 공통 타입으로 넓힌다.
+  const sections: readonly BookNoteSectionDef[] =
+    BOOK_NOTE_TEMPLATES[template].sections;
+  return sections.map((section) => ({ ...section, removed: false }));
+}
 
 /**
- * 모든 템플릿의 섹션 key(선언 순서, 중복 제거). 클라이언트 생성 타입이 string 대신 key 유니온이
+ * 모든 기본 템플릿의 섹션 key(선언 순서, 중복 제거). 클라이언트 생성 타입이 string 대신 key 유니온이
  * 되도록 Swagger enum으로만 노출한다. 어떤 key가 어떤 템플릿에 속하는지는 담지 못하므로
  * 실제 검증은 여전히 partitionBookNoteSections가 템플릿 기준으로 한다(DB도 string 그대로).
  */
@@ -166,5 +189,5 @@ export const BOOK_NOTE_SECTION_KEYS: readonly string[] = [
   ),
 ];
 
-/** Swagger 스키마 컴포넌트 이름. 세 DTO가 같은 enum을 공유하게 한다. */
+/** Swagger 스키마 컴포넌트 이름. */
 export const BOOK_NOTE_SECTION_KEY_ENUM_NAME = 'BookNoteSectionKey';
