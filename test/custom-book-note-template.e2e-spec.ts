@@ -367,6 +367,23 @@ describe('CustomBookNoteTemplate (e2e)', () => {
       await saveNote(myBookId, templateId, { [scene.key]: '다시' }).expect(400);
     });
 
+    it('뺀 섹션을 비우는 저장을 다시 보내도 함께 보낸 글이 저장된다', async () => {
+      const { myBookId, templateId, person, scene } = await givenRemovedScene({
+        person: '주인공',
+        scene: '첫 장면',
+      });
+      await saveNote(myBookId, templateId, { [scene.key]: '' }).expect(200);
+
+      await saveNote(myBookId, templateId, {
+        [person.key]: '새 글',
+        [scene.key]: '',
+      }).expect(200);
+
+      expect(summarize(await readNote(myBookId))).toEqual([
+        ['등장인물', '새 글', false],
+      ]);
+    });
+
     it('뺀 섹션에만 글이 있는 노트도 그 글이 보인다', async () => {
       const { myBookId } = await givenRemovedScene({ scene: '첫 장면' });
 

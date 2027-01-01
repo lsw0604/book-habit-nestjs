@@ -94,7 +94,27 @@ describe('partitionBookNoteSections', () => {
     ).toEqual({ filled: [], emptyKeys: ['c_b'] });
   });
 
-  it('뺀 섹션에 쓴 내용이 없으면 400이다', () => {
+  it('이미 비어 있는 뺀 섹션을 또 비우는 것은 받아들이고 나머지를 저장한다', () => {
+    expect(
+      partitionBookNoteSections(WITH_REMOVED, NOT_WRITTEN, [
+        { key: 'c_a', content: '새 글' },
+        { key: 'c_b', content: ' ' },
+      ]),
+    ).toEqual({
+      filled: [{ key: 'c_a', content: '새 글' }],
+      emptyKeys: ['c_b'],
+    });
+  });
+
+  it('템플릿에 없는 key는 비우는 요청이어도 400이다', () => {
+    expect(() =>
+      partitionBookNoteSections(WITH_REMOVED, NOT_WRITTEN, [
+        { key: 'c_x', content: '' },
+      ]),
+    ).toThrow(BadRequestException);
+  });
+
+  it('뺀 섹션에 쓴 내용이 없으면 새로 쓸 수 없다(400)', () => {
     expect(() =>
       partitionBookNoteSections(WITH_REMOVED, NOT_WRITTEN, [
         { key: 'c_b', content: '새로 쓰기' },

@@ -16,7 +16,8 @@ export interface BookNoteSectionView extends BookNoteSectionDefinition {
  * writtenKeys는 이 노트에 이미 내용이 있는 섹션의 key다.
  *
  * - 템플릿에 없는 key, 같은 key 중복, maxLength 초과는 400이다.
- * - 템플릿에서 뺀 섹션은 이미 쓴 내용이 있을 때만 받는다. 없으면 템플릿에 없는 key와 같다.
+ * - 템플릿에서 뺀 섹션에는 이미 쓴 내용이 있을 때만 쓸 수 있다. 비우는 요청은 내용이 없어도
+ *   받는다 - 거부하면 같은 저장을 다시 보냈을 때 함께 보낸 다른 섹션의 글까지 저장되지 않는다.
  * - 공백만 있는 content는 "비움"으로 보고 행을 지운다(빈 섹션은 행을 두지 않는다).
  * - 요청에 없는 key는 어느 쪽에도 넣지 않는다 - 일부 섹션만 보내는 저장을 허용한다.
  */
@@ -25,18 +26,15 @@ export function partitionBookNoteSections(
   writtenKeys: ReadonlySet<string>,
   sections: readonly BookNoteSectionInput[],
 ): { filled: BookNoteSectionInput[]; emptyKeys: string[] } {
-  const defs = new Map(
-    definitions
-      .filter(({ key, removed }) => !removed || writtenKeys.has(key))
-      .map((def) => [def.key, def]),
-  );
+  const defs = new Map(definitions.map((def) => [def.key, def]));
   const seen = new Set<string>();
   const filled: BookNoteSectionInput[] = [];
   const emptyKeys: string[] = [];
 
   for (const { key, content } of sections) {
     const def = defs.get(key);
-    if (!def) {
+    const isBlank = content.trim() === '';
+    if (!def || (def.removed && !writtenKeys.has(key) && !isBlank)) {
       throw new BadRequestException(`'${key}'는 이 템플릿의 섹션이 아닙니다.`);
     }
     if (seen.has(key)) {
@@ -50,7 +48,7 @@ export function partitionBookNoteSections(
       );
     }
 
-    if (content.trim() === '') emptyKeys.push(key);
+    if (isBlank) emptyKeys.push(key);
     else filled.push({ key, content });
   }
 

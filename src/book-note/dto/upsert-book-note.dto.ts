@@ -23,7 +23,7 @@ export class BookNoteSectionInputDto {
   // 내 템플릿의 key는 미리 정해져 있지 않다. 검증은 partitionBookNoteSections가 템플릿 기준으로 한다.
   @ApiProperty({
     description:
-      '섹션 key. 고른 템플릿에 속한 key만 받는다(GET /book-note/templates, GET /book-note/custom-templates 참고). 템플릿에서 뺀 섹션은 이 노트에 내용이 있을 때만 받는다.',
+      '섹션 key. 고른 템플릿에 속한 key만 받는다(GET /book-note/templates, GET /book-note/custom-templates 참고). 템플릿에서 뺀 섹션에는 이 노트에 내용이 있을 때만 쓸 수 있고, 비우는 것은 언제나 된다.',
     example: 'seen',
   })
   @IsString()
