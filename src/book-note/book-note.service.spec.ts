@@ -1,5 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  InternalServerErrorException,
+  NotFoundException,
+} from '@nestjs/common';
 import { BookNoteService } from './book-note.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { MyBookService } from '../my-book/my-book.service';
@@ -13,6 +17,8 @@ function fakeNote(overrides: Record<string, unknown> = {}) {
     id: 10,
     myBookId: 1,
     template: 'BON_KKAE_JEOK',
+    customTemplateId: null,
+    customTemplate: null,
     sections: [],
     createdAt: CREATED_AT,
     updatedAt: CREATED_AT,
@@ -31,6 +37,21 @@ function emptySections(
   }));
 }
 
+/** 내 템플릿 행. c_a는 쓰는 섹션, c_b는 템플릿에서 뺀 섹션이다. */
+function fakeCustomTemplate(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 12,
+    name: '소설 노트',
+    description: '',
+    deletedAt: null,
+    sections: [
+      { key: 'c_a', label: '인물', prompt: '누구?', removedAt: null },
+      { key: 'c_b', label: '장면', prompt: '', removedAt: CREATED_AT },
+    ],
+    ...overrides,
+  };
+}
+
 describe('BookNoteService', () => {
   let service: BookNoteService;
   let prismaService: {
@@ -42,6 +63,7 @@ describe('BookNoteService', () => {
       deleteMany: jest.Mock;
     };
     bookNoteSection: { deleteMany: jest.Mock; upsert: jest.Mock };
+    customBookNoteTemplate: { findFirst: jest.Mock };
     $transaction: jest.Mock;
   };
   let myBookService: { assertOwnership: jest.Mock };
@@ -72,6 +94,9 @@ describe('BookNoteService', () => {
       bookNoteSection: {
         deleteMany: track('bookNoteSection.deleteMany'),
         upsert: track('bookNoteSection.upsert'),
+      },
+      customBookNoteTemplate: {
+        findFirst: jest.fn().mockResolvedValue(fakeCustomTemplate()),
       },
       $transaction: jest.fn((fn: (tx: unknown) => unknown) =>
         fn(prismaService),
@@ -175,8 +200,12 @@ describe('BookNoteService', () => {
 
       expect(prismaService.bookNote.upsert).toHaveBeenCalledWith({
         where: { myBookId: 1 },
-        create: { myBookId: 1, template: 'BON_KKAE_JEOK' },
-        update: { template: 'BON_KKAE_JEOK' },
+        create: {
+          myBookId: 1,
+          template: 'BON_KKAE_JEOK',
+          customTemplateId: null,
+        },
+        update: { template: 'BON_KKAE_JEOK', customTemplateId: null },
         select: { id: true },
       });
       expect(prismaService.bookNoteSection.upsert).toHaveBeenCalledWith({
@@ -189,6 +218,7 @@ describe('BookNoteService', () => {
     it('비운 섹션은 행을 지우고, 보내지 않은 섹션은 건드리지 않는다', async () => {
       prismaService.bookNote.findUnique.mockReturnValue({
         template: 'BON_KKAE_JEOK',
+        customTemplateId: null,
       });
 
       await service.upsert(7, 1, {
@@ -214,6 +244,7 @@ describe('BookNoteService', () => {
     it('템플릿이 바뀌면 기존 섹션을 모두 지운 뒤 새 섹션을 쓴다', async () => {
       prismaService.bookNote.findUnique.mockReturnValue({
         template: 'ONE_SENTENCE',
+        customTemplateId: null,
       });
 
       await service.upsert(7, 1, {
@@ -232,6 +263,7 @@ describe('BookNoteService', () => {
     it('템플릿이 같으면 섹션 전체 삭제를 하지 않는다', async () => {
       prismaService.bookNote.findUnique.mockReturnValue({
         template: 'BON_KKAE_JEOK',
+        customTemplateId: null,
       });
 
       await service.upsert(7, 1, {
@@ -264,10 +296,191 @@ describe('BookNoteService', () => {
       expect(result).toEqual({
         myBookId: 1,
         template: 'ONE_SENTENCE',
+        customTemplate: null,
         sections: emptySections('ONE_SENTENCE'),
         createdAt: CREATED_AT,
         updatedAt: CREATED_AT,
       });
+    });
+  });
+
+  describe('내 템플릿으로 저장', () => {
+    /** 지금 저장돼 있는 노트. 같은 내 템플릿(12)으로 writtenKeys에 글을 썼다. */
+    function givenNote(customTemplateId: number, writtenKeys: string[] = []) {
+      prismaService.bookNote.findUnique.mockReturnValue({
+        template: 'CUSTOM',
+        customTemplateId,
+        sections: writtenKeys.map((key) => ({ key })),
+      });
+    }
+
+    function save(
+      sections: { key: string; content: string }[] = [],
+      customTemplateId: number | undefined = 12,
+    ) {
+      return service.upsert(7, 1, {
+        template: 'CUSTOM',
+        customTemplateId,
+        sections,
+      });
+    }
+
+    beforeEach(() => {
+      prismaService.bookNote.findUniqueOrThrow.mockReturnValue(
+        fakeNote({
+          template: 'CUSTOM',
+          customTemplateId: 12,
+          customTemplate: fakeCustomTemplate(),
+        }),
+      );
+    });
+
+    it('CUSTOM인데 customTemplateId가 없으면 400이다', async () => {
+      await expect(
+        service.upsert(7, 1, { template: 'CUSTOM', sections: [] }),
+      ).rejects.toThrow(BadRequestException);
+      expect(prismaService.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('기본 템플릿에 customTemplateId를 보내면 400이다', async () => {
+      await expect(
+        service.upsert(7, 1, {
+          template: 'FREE',
+          customTemplateId: 12,
+          sections: [],
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(prismaService.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('템플릿을 userId로 걸러 조회하고, 없거나 남의 것이면 404다', async () => {
+      prismaService.customBookNoteTemplate.findFirst.mockResolvedValue(null);
+
+      await expect(save()).rejects.toThrow(NotFoundException);
+      expect(callWhere(prismaService.customBookNoteTemplate.findFirst)).toEqual(
+        { id: 12, userId: 7 },
+      );
+      expect(prismaService.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('템플릿 연결을 함께 저장한다', async () => {
+      await save([{ key: 'c_a', content: '주인공' }]);
+
+      expect(prismaService.bookNote.upsert).toHaveBeenCalledWith({
+        where: { myBookId: 1 },
+        create: { myBookId: 1, template: 'CUSTOM', customTemplateId: 12 },
+        update: { template: 'CUSTOM', customTemplateId: 12 },
+        select: { id: true },
+      });
+    });
+
+    describe('삭제한 템플릿', () => {
+      beforeEach(() => {
+        prismaService.customBookNoteTemplate.findFirst.mockResolvedValue(
+          fakeCustomTemplate({ deletedAt: CREATED_AT }),
+        );
+      });
+
+      it('그 템플릿을 쓰던 노트는 저장할 수 있다', async () => {
+        givenNote(12);
+
+        await expect(
+          save([{ key: 'c_a', content: '수정' }]),
+        ).resolves.toBeDefined();
+      });
+
+      it('다른 템플릿을 쓰던 노트나 새 노트에는 404다', async () => {
+        givenNote(13);
+        await expect(save()).rejects.toThrow(NotFoundException);
+
+        prismaService.bookNote.findUnique.mockReturnValue(null);
+        await expect(save()).rejects.toThrow(NotFoundException);
+        expect(prismaService.$transaction).not.toHaveBeenCalled();
+      });
+    });
+
+    it('뺀 섹션은 이 노트에 쓴 내용이 있을 때만 저장할 수 있다', async () => {
+      givenNote(12, ['c_b']);
+      await expect(
+        save([{ key: 'c_b', content: '수정' }]),
+      ).resolves.toBeDefined();
+
+      givenNote(12, ['c_a']);
+      await expect(save([{ key: 'c_b', content: '새로' }])).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+
+    it('내 템플릿을 다른 내 템플릿으로 바꾸면 기존 섹션을 모두 지운다', async () => {
+      givenNote(12, ['c_a']);
+
+      await save([], 13);
+
+      expect(callWhere(prismaService.bookNoteSection.deleteMany)).toEqual({
+        bookNoteId: 10,
+      });
+    });
+
+    it('같은 내 템플릿으로 저장하면 섹션 전체 삭제를 하지 않는다', async () => {
+      givenNote(12, ['c_a']);
+
+      await save([{ key: 'c_a', content: '수정' }]);
+
+      expect(prismaService.bookNoteSection.deleteMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('내 템플릿 노트의 응답', () => {
+    it('템플릿 이름과 삭제 여부, 내용이 있는 뺀 섹션을 함께 돌려준다', async () => {
+      prismaService.bookNote.findFirst.mockResolvedValue(
+        fakeNote({
+          template: 'CUSTOM',
+          customTemplateId: 12,
+          customTemplate: fakeCustomTemplate({ deletedAt: CREATED_AT }),
+          sections: [{ key: 'c_b', content: '남은 글', updatedAt: CREATED_AT }],
+        }),
+      );
+
+      await expect(service.findByMyBookId(7, 1)).resolves.toEqual({
+        myBookId: 1,
+        template: 'CUSTOM',
+        customTemplate: { id: 12, name: '소설 노트', deleted: true },
+        sections: [
+          {
+            key: 'c_a',
+            label: '인물',
+            prompt: '누구?',
+            placeholder: '',
+            maxLength: 1000,
+            removed: false,
+            content: '',
+            updatedAt: null,
+          },
+          {
+            key: 'c_b',
+            label: '장면',
+            prompt: '',
+            placeholder: '',
+            maxLength: 1000,
+            removed: true,
+            content: '남은 글',
+            updatedAt: CREATED_AT,
+          },
+        ],
+        createdAt: CREATED_AT,
+        updatedAt: CREATED_AT,
+      });
+    });
+
+    // 빈 노트로 보여주면 글이 사라진 것처럼 보인다. DB를 직접 고쳤을 때만 생기므로 드러낸다.
+    it('CUSTOM인데 템플릿 연결이 없으면 500이다', async () => {
+      prismaService.bookNote.findFirst.mockResolvedValue(
+        fakeNote({ template: 'CUSTOM' }),
+      );
+
+      await expect(service.findByMyBookId(7, 1)).rejects.toThrow(
+        InternalServerErrorException,
+      );
     });
   });
 

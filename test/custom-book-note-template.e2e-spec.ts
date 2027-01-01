@@ -11,6 +11,17 @@ interface TemplateBody {
   sections: { key: string; label: string; prompt: string }[];
 }
 
+interface NoteBody {
+  template: string;
+  customTemplate: { id: number; name: string; deleted: boolean } | null;
+  sections: {
+    key: string;
+    label: string;
+    content: string;
+    removed: boolean;
+  }[];
+}
+
 // 단위 테스트의 mock Prisma로는 확인할 수 없는 것들: 회원 탈퇴 cascade(FK 동작), 템플릿 수정이
 // 기존 노트에 반영되는지, 뺀 섹션과 삭제한 템플릿의 글이 남는지, 남의 템플릿 접근이 404인지.
 // 책 담기는 외부 API(Kakao)를 타므로 Book/MyBook은 Prisma로 직접 만든다.
@@ -70,6 +81,38 @@ describe('CustomBookNoteTemplate (e2e)', () => {
   async function listTemplates(cookie = a.cookie): Promise<TemplateBody[]> {
     const res = await call('get', 'custom-templates', cookie).expect(200);
     return dataOf<TemplateBody[]>(res);
+  }
+
+  function saveNote(
+    myBookId: number,
+    customTemplateId: number,
+    contents: Record<string, string>,
+    cookie = a.cookie,
+  ) {
+    return call('put', `by-my-book/${myBookId}`, cookie, {
+      template: 'CUSTOM',
+      customTemplateId,
+      sections: Object.entries(contents).map(([key, content]) => ({
+        key,
+        content,
+      })),
+    });
+  }
+
+  async function readNote(myBookId: number): Promise<NoteBody> {
+    const res = await call('get', `by-my-book/${myBookId}`, a.cookie).expect(
+      200,
+    );
+    return dataOf<NoteBody>(res);
+  }
+
+  /** 비교하기 쉽게 [이름, 내용, 뺀 섹션인지]만 남긴다. */
+  function summarize({ sections }: NoteBody) {
+    return sections.map(({ label, content, removed }) => [
+      label,
+      content,
+      removed,
+    ]);
   }
 
   beforeAll(async () => {
@@ -242,6 +285,152 @@ describe('CustomBookNoteTemplate (e2e)', () => {
         name: '되살리기',
         sections: [{ label: '인물' }],
       }).expect(404);
+    });
+  });
+
+  describe('내 템플릿으로 쓴 노트', () => {
+    /** 섹션 [인물, 장면]으로 노트를 쓴 뒤 템플릿에서 '장면'을 뺀 상태를 만든다. */
+    async function givenRemovedScene(contents: {
+      person?: string;
+      scene?: string;
+    }) {
+      const template = await createTemplate(['인물', '장면']);
+      const [person, scene] = template.sections;
+      const myBookId = await shelve(a.userId);
+      await saveNote(myBookId, template.id, {
+        ...(contents.person && { [person.key]: contents.person }),
+        ...(contents.scene && { [scene.key]: contents.scene }),
+      }).expect(200);
+      await call('put', `custom-templates/${template.id}`, a.cookie, {
+        name: '바꾼 이름',
+        sections: [{ key: person.key, label: '등장인물' }],
+      }).expect(200);
+      return { myBookId, templateId: template.id, person, scene };
+    }
+
+    it('템플릿을 고치면 기존 노트에 반영되고, 뺀 섹션은 글이 있는 노트에만 남는다', async () => {
+      const template = await createTemplate(['장면', '인물']);
+      const [scene, person] = template.sections;
+      const [both, personOnly] = [
+        await shelve(a.userId),
+        await shelve(a.userId),
+      ];
+      await saveNote(both, template.id, {
+        [person.key]: '주인공',
+        [scene.key]: '첫 장면',
+      }).expect(200);
+      await saveNote(personOnly, template.id, {
+        [person.key]: '조연',
+      }).expect(200);
+
+      await call('put', `custom-templates/${template.id}`, a.cookie, {
+        name: '바꾼 이름',
+        sections: [{ key: person.key, label: '등장인물' }],
+      }).expect(200);
+
+      const bothNote = await readNote(both);
+      expect(bothNote.customTemplate).toEqual({
+        id: template.id,
+        name: '바꾼 이름',
+        deleted: false,
+      });
+      expect(summarize(bothNote)).toEqual([
+        ['등장인물', '주인공', false],
+        ['장면', '첫 장면', true],
+      ]);
+      expect(summarize(await readNote(personOnly))).toEqual([
+        ['등장인물', '조연', false],
+      ]);
+    });
+
+    it('뺀 섹션은 고칠 수 있고, 비우면 사라져 다시 쓸 수 없다', async () => {
+      const { myBookId, templateId, scene } = await givenRemovedScene({
+        person: '주인공',
+        scene: '첫 장면',
+      });
+
+      const edited = await saveNote(myBookId, templateId, {
+        [scene.key]: '고친 장면',
+      }).expect(200);
+      expect(summarize(dataOf<NoteBody>(edited))).toEqual([
+        ['등장인물', '주인공', false],
+        ['장면', '고친 장면', true],
+      ]);
+
+      const cleared = await saveNote(myBookId, templateId, {
+        [scene.key]: ' ',
+      }).expect(200);
+      expect(summarize(dataOf<NoteBody>(cleared))).toEqual([
+        ['등장인물', '주인공', false],
+      ]);
+
+      await saveNote(myBookId, templateId, { [scene.key]: '다시' }).expect(400);
+    });
+
+    it('뺀 섹션에만 글이 있는 노트도 그 글이 보인다', async () => {
+      const { myBookId } = await givenRemovedScene({ scene: '첫 장면' });
+
+      expect(summarize(await readNote(myBookId))).toEqual([
+        ['등장인물', '', false],
+        ['장면', '첫 장면', true],
+      ]);
+    });
+
+    it('삭제한 템플릿의 노트는 계속 보고 고칠 수 있지만, 새 노트에는 쓸 수 없다', async () => {
+      const { id, sections } = await createTemplate(['인물']);
+      const myBookId = await shelve(a.userId);
+      await saveNote(myBookId, id, { [sections[0].key]: '주인공' }).expect(200);
+
+      await call('delete', `custom-templates/${id}`, a.cookie).expect(200);
+
+      const note = await readNote(myBookId);
+      expect(note.customTemplate?.deleted).toBe(true);
+      expect(summarize(note)).toEqual([['인물', '주인공', false]]);
+      await saveNote(myBookId, id, { [sections[0].key]: '수정' }).expect(200);
+      expect(summarize(await readNote(myBookId))).toEqual([
+        ['인물', '수정', false],
+      ]);
+      await saveNote(await shelve(a.userId), id, {
+        [sections[0].key]: '새 노트',
+      }).expect(404);
+    });
+
+    it('기본 템플릿으로 바꾸면 내 템플릿의 섹션이 남지 않는다', async () => {
+      const { id, sections } = await createTemplate(['인물']);
+      const myBookId = await shelve(a.userId);
+      await saveNote(myBookId, id, { [sections[0].key]: '주인공' }).expect(200);
+
+      await call('put', `by-my-book/${myBookId}`, a.cookie, {
+        template: 'FREE',
+        sections: [{ key: 'body', content: '자유롭게' }],
+      }).expect(200);
+
+      const note = await readNote(myBookId);
+      expect(note).toMatchObject({ template: 'FREE', customTemplate: null });
+      expect(summarize(note)).toEqual([['노트', '자유롭게', false]]);
+      const rows = await prisma.bookNoteSection.findMany({
+        where: { bookNote: { myBookId } },
+        select: { key: true },
+      });
+      expect(rows).toEqual([{ key: 'body' }]);
+    });
+
+    it('남의 템플릿으로는 노트를 쓸 수 없다(404)', async () => {
+      const { id, sections } = await createTemplate(['인물']);
+
+      await saveNote(
+        await shelve(b.userId),
+        id,
+        { [sections[0].key]: '훔쳐 쓰기' },
+        b.cookie,
+      ).expect(404);
+    });
+
+    it('템플릿을 고르지 않은 CUSTOM 저장은 400이다', async () => {
+      await call('put', `by-my-book/${await shelve(a.userId)}`, a.cookie, {
+        template: 'CUSTOM',
+        sections: [],
+      }).expect(400);
     });
   });
 });

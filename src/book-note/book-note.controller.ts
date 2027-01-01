@@ -74,11 +74,15 @@ export class BookNoteController {
       '보낸 섹션만 바뀌고 보내지 않은 섹션은 그대로다. 공백만 보낸 섹션은 비워진다. 템플릿을 바꾸면 기존 섹션이 모두 지워진다.',
   })
   @ApiIdParam('myBookId', MY_BOOK_ID_PARAM_DESCRIPTION, {
-    badRequest: '템플릿에 없는 섹션 key, 섹션 중복, 또는 섹션 글자 수 초과',
+    badRequest:
+      '템플릿에 없는 섹션 key, 섹션 중복, 섹션 글자 수 초과, 또는 CUSTOM과 customTemplateId의 짝이 맞지 않음',
   })
   @ApiResponseDto(BookNoteResponseDto)
   @ApiUnauthorizedResponse()
-  @ApiErrorResponse(HttpStatus.NOT_FOUND, '서재 항목이 없거나 본인 것이 아님')
+  @ApiErrorResponse(
+    HttpStatus.NOT_FOUND,
+    '서재 항목이나 내 템플릿이 없거나 본인 것이 아님, 또는 삭제한 템플릿을 새로 고름',
+  )
   upsert(
     @CurrentUser() user: JwtPayload,
     @Param('myBookId', ParseIntPipe) myBookId: number,
